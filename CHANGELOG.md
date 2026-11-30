@@ -549,6 +549,16 @@ touches — `stack`, `systems`, `infra`. Lines under `[Unreleased]` are written 
   and with only that line added `graph` collects 770 again at exit 0. `graph`'s 100 reds are untouched by it and are
   `main`'s exactly — 51 failed, 670 passed, 49 errors on both sides of the bump.
 - lockfiles refreshed after `renovate/awa-pg-0.x`
+- `common`'s `test_full_stack` golden and service count follow the 48-service stack — `rag/docling-graph` (#175) landed
+  without them, and the drift was the one red in CI's `ecosystem` job, the only job that tests anything. Count 47 → 48;
+  `full_stack.json` re-recorded through its own `SNAPSHOT_UPDATE=1` fixture: 50 → 51 services, `docling-graph` the only
+  addition (its `build`/`network_mode: host`/`:45850` labels, with the imposable laws applied — `container_name`,
+  `hostname`, the two `./data/docling-graph/` volumes), every other service byte-identical, `name` and `networks`
+  untouched, keys still sorted. Evidence: `make -C projects/python/common ci` green — ruff check and format (212 files),
+  ty 0.0.108, tach, validate-pyproject, zizmor 1.33.1 (no findings, 5 suppressed), zensical 0.1.3 `build --strict`, and
+  `cov` at 98.15% with 1446 passed against ParadeDB v0.26.4-pg17 on :45011, the image and port `ci.yml` itself declares;
+  `repo-gates`' pinned zizmor 1.30.1 clean over all seven workflows. The toolchain bump needed no code: `graph`'s ty
+  diagnostics are the identical 20 at 0.0.104 and 0.0.108 (same rules, same sites), and api 173, cli 88, tui 179 pass.
 
 ### infra
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vault inbox → Markdown notes OpenHuman ingests.
+# vault-ingest — the vault inbox to Markdown notes.
 # Files dropped in <vault>/inbox are converted with docling (PDF, DOCX, PPTX, HTML, images…) into
 # <vault>/inbox/docs/<name>.md; the original is archived in <vault>/inbox/files and linked from the note.
 # Markdown and plain text skip conversion. Failures land in <vault>/inbox/files/failed. Only the inbox's

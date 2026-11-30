@@ -42,7 +42,7 @@ services:
     # peak 23.7 / 24.0 GiB (2026-10-28). A desktop on this card takes ~1.4 GiB more: lower VLLM_GPU_UTIL to ~0.80.
     # Batches of 4096 bought no prefill (6.0 vs 6.2 s at 60k) and cost 50k tokens of KV: 2048 stays.
     # Priority scheduling: interactive/memory clients send nothing (0); bulk clients (benchmarks) send priority > 0.
-    # Reasoning off by default for chat clients (CortexDB extraction, small tasks); a request opts in with
+    # Reasoning off by default for chat clients (extraction, small tasks); a request opts in with
     # chat_template_kwargs {enable_thinking: true}. Image pinned: a pull-on-start unit drifts on `latest`.
     # Structured output: xgrammar with no free whitespace — Gemma under a JSON schema otherwise loops on newlines
     # after the first field until max_tokens (6/6 at temperature 0, 2026-10-19); per request the option is ignored.

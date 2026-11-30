@@ -21,16 +21,6 @@ images:
   vanished: false
   build: false
   parked: false
-- ref: "python:3-alpine"
-  service: "cortexdb"
-  category: "mem"
-  registry: "docker.io"
-  tag: "3-alpine"
-  digest: "sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd"
-  floating: false
-  vanished: false
-  build: false
-  parked: false
 - ref: "quay.io/docling-project/docling-serve:latest"
   service: "docling"
   category: "rag"
@@ -241,16 +231,6 @@ images:
   vanished: false
   build: false
   parked: true
-- ref: "openhuman-core:house"
-  service: "openhuman"
-  category: "agent"
-  registry: "build"
-  tag: "house"
-  digest: null
-  floating: true
-  vanished: false
-  build: true
-  parked: false
 - ref: "ghcr.io/open-webui/open-webui:latest"
   service: "openwebui"
   category: "front"

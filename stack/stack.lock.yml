@@ -15,7 +15,7 @@ categories:
 - tools
 - vdb
 - watch
-inputs_hash: ccb23870f9dad85a60451e6fdfc0bf7e4555d1ab0e6241a426886128793db361
+inputs_hash: e2d9f8fbad3f55cd8181c3246831a7d2f2c6d9646b8ef11fab72fa0d6a2c2699
 services:
 - name: hermes
   category: agent
@@ -26,26 +26,6 @@ services:
   - stack/agent/hermes/README.md
   - stack/agent/hermes/hermes.service
   port: 9119
-  depends: []
-  dependents: []
-  closure: []
-  level: 0
-- name: openhuman
-  category: agent
-  compose: stack/agent/openhuman/compose.yml
-  files:
-  - stack/agent/openhuman/.env.example
-  - stack/agent/openhuman/Dockerfile
-  - stack/agent/openhuman/README.md
-  - stack/agent/openhuman/build.sh
-  - stack/agent/openhuman/openhuman-ui
-  - stack/agent/openhuman/openhuman.desktop
-  - stack/agent/openhuman/ui/Dockerfile
-  - stack/agent/openhuman/ui/nginx.conf.template
-  - stack/agent/openhuman/vault-ingest/vault-ingest
-  - stack/agent/openhuman/vault-ingest/vault-ingest.path
-  - stack/agent/openhuman/vault-ingest/vault-ingest.service
-  port: 7788
   depends: []
   dependents: []
   closure: []
@@ -138,7 +118,6 @@ services:
   depends: []
   dependents:
   - agentmemory
-  - cortexdb
   - mem0
   - openwebui
   - stirling
@@ -243,19 +222,6 @@ services:
   closure:
   - embed
   level: 1
-- name: cortexdb
-  category: mem
-  compose: stack/mem/cortexdb/compose.yml
-  files:
-  - stack/mem/cortexdb/cortex.toml
-  - stack/mem/cortexdb/mirror.py
-  port: 3141
-  depends:
-  - embed
-  dependents: []
-  closure:
-  - embed
-  level: 1
 - name: egnosis
   category: mem
   compose: stack/mem/egnosis/compose.yml
@@ -295,6 +261,25 @@ services:
   - phoenix
   - vllm
   level: 2
+- name: docling-graph
+  category: rag
+  compose: stack/rag/docling-graph/compose.yml
+  files:
+  - stack/rag/docling-graph/Dockerfile
+  - stack/rag/docling-graph/README.md
+  - stack/rag/docling-graph/__pycache__/sanitize.cpython-314.pyc
+  - stack/rag/docling-graph/__pycache__/template.cpython-314.pyc
+  - stack/rag/docling-graph/app.py
+  - stack/rag/docling-graph/docling-graph.service
+  - stack/rag/docling-graph/sanitize.py
+  - stack/rag/docling-graph/template.py
+  - stack/rag/docling-graph/templates/document.py
+  - stack/rag/docling-graph/templates/paper.py
+  port: 45850
+  depends: []
+  dependents: []
+  closure: []
+  level: 0
 - name: pipelines
   category: rag
   compose: stack/rag/pipelines/compose.yml
@@ -473,6 +458,16 @@ services:
   depends: []
   dependents:
   - openwebui
+  closure: []
+  level: 0
+- name: ccam
+  category: watch
+  compose: stack/watch/ccam/compose.yml
+  files:
+  - stack/watch/ccam/ccam.service
+  port: 4820
+  depends: []
+  dependents: []
   closure: []
   level: 0
 - name: grafana

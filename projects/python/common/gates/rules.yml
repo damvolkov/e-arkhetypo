@@ -631,4 +631,46 @@ rules:
     invalid:
       - 'msg = "AzdDriver is not open: the lifespan opens it"'
 
+  - level: syntax
+    id: list-pop-zero
+    law: "2"
+    message: "list.pop(0) is O(n): use collections.deque.popleft() for O(1) head removal"
+    files: ["src/**/*.py", "scripts/**/*.py", "gates/**/*.py"]
+    rule:
+      pattern: $X.pop(0)
+    valid:
+      - "item = queue.popleft()"
+      - "last = items.pop()"
+    invalid:
+      - "first = items.pop(0)"
+
+  - level: syntax
+    id: list-membership-literal
+    law: "2"
+    message: "membership against a literal list is O(n): use a set or frozenset constant"
+    files: ["src/**/*.py", "scripts/**/*.py", "gates/**/*.py"]
+    rule:
+      any:
+        - pattern: $X in [$$$]
+        - pattern: $X not in [$$$]
+    valid:
+      - "ok = x in {1, 2, 3}"
+      - "ok = x in VALID"
+      - "ok = xs == [1, 2]"
+    invalid:
+      - "ok = x in [1, 2, 3]"
+      - "ok = x not in ['a', 'b']"
+
+  - level: syntax
+    id: bare-ensure-future
+    law: "14"
+    message: "never asyncio.ensure_future: use asyncio.TaskGroup.create_task"
+    files: ["src/**/*.py", "scripts/**/*.py", "gates/**/*.py"]
+    rule:
+      pattern: asyncio.ensure_future($$$)
+    valid:
+      - "async with asyncio.TaskGroup() as tg:\n    tg.create_task(work())\n"
+    invalid:
+      - "task = asyncio.ensure_future(work())"
+
   ##### PROJECT #####

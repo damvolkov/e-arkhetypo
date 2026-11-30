@@ -86,15 +86,15 @@ Issues = "https://github.com/damvolkov/e-arkhetypo/issues"
 ##### DEPS #####
 [dependency-groups]
 lint = [
-    "ruff>=0.17.4",
-    "ty>=0.0.101",
+    "ruff>=0.17.6",
+    "ty>=0.0.108",
     "tach>=0.35.3",
     "validate-pyproject[all]>=0.27",
-    "zizmor>=1.32.0",
+    "zizmor>=1.33.1",
 ]
 test = [
     "pytest>=9.2.0",
-    "pytest-asyncio>=1.4.1",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1",
     "pytest-xdist[psutil]>=3.8",
     "pytest-randomly>=5.1.0",
@@ -105,18 +105,18 @@ test = [
     ### the integration tests create, and take down, their Postgres databases: an admin connection outside any transaction.
     "psqlpy>=0.13.1",
     ### the MCP door's tests drive the SDK's own client over an ASGI transport, in process.
-    "httpx2>=2.16.0",
+    "httpx2>=2.16.2",
 ]
 docs = [
     "mkdocstrings[python]>=1.0.8",
-    "zensical>=0.1.1",
+    "zensical>=0.1.3",
 ]
 dev = [
-    "ast-grep-cli>=0.51.2",
+    "ast-grep-cli>=0.51.3",
     { include-group = "lint" },
     { include-group = "test" },
     { include-group = "docs" },
-    "prek>=0.5.10",
+    "prek>=0.5.11",
 ]
 
 [tool.uv]

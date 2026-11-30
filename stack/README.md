@@ -74,11 +74,11 @@ Infra y aplicaciones:
 | `llm` | serving de modelos y embeddings | vllm, strata, clef, jev, llamacpp, llama, ikllama, ellm, embed, reranker, gliner |
 | `speech` | STT / TTS | evoice, speaches, fwhisper, wlive, kokoro |
 | `rag` | retrieval: búsqueda, loaders, extracción, pipelines | searxng (+ yacy), docling, docling-graph, playwright, pipelines |
-| `mem` | memoria de agentes | cortexdb, egnosis |
-| `agent` | harnesses de agentes como servicio | hermes; openhuman (+ cortexdb), retirado del host |
+| `mem` | memoria de agentes | egnosis, agentmemory, mem0 |
+| `agent` | harnesses de agentes como servicio | hermes |
 | `front` | UIs y dashboards | openwebui |
 | `media` | WebRTC / tiempo real | livekit, sip |
-| `tools` | cajas de documentos/imagen con UI+API+MCP | stirling, jsoncrack |
+| `tools` | cajas de documentos/imagen con UI+API+MCP; vault-ingest (script y units, sin compose) | stirling, jsoncrack, organon, vault-ingest |
 
 Capacidades de los providers ↔ categoría del stack:
 
@@ -131,7 +131,6 @@ Puerto = default en host (`:container`). GPU = necesita `nvidia` runtime.
 | rag/playwright | playwright:latest | 3000 | | |
 | rag/pipelines | open-webui/pipelines:latest | 9099 | | |
 | mem/egnosis | ghcr.io/damvolkov/e-gnosis:latest | 45200 (loopback) | | red `host`; `egnosis.service`; la memoria larga de la casa (REST + MCP); usa `rdb/paradedb`, `llm/embed`, `llm/reranker`, `llm/gliner`, `rag/docling` y el slot LLM |
-| mem/cortexdb | cortexdb/cortexdb:v0.10.4 (pin: formato de datos) + `cortexdb-mirror` (python:3-alpine) | 3141 (loopback) | | `cortex.toml`, `mirror.py` (grafo → markdown de Obsidian en `CORTEXDB_MIRROR_DIR`); usa `llm/embed` (lotes de hasta 512) y el slot LLM (`llm/strata` o `llm/vllm`) |
 | front/openwebui | open-webui/open-webui:latest | 8080 | | `static/` |
 | media/livekit | livekit/livekit-server:latest | 7880 | | `livekit.yaml` |
 | tools/stirling | docker.stirlingpdf.com/stirlingtools/stirling-pdf:latest-fat | 8080 | | motor de IA embebido (arranca sólo con `AIENGINE_ENABLED`); MCP en `/mcp`; con pgvector usa `rdb/postgres` + `llm/embed` + slot LLM |
@@ -154,7 +153,7 @@ kokoro:8880/v1    fwhisper:8000     evoice:80        speaches:8000
 searxng:8080      yacy:8090         docling:5001      playwright:3000  pipelines:9099
 stirling:8080
 otel-collector:4317   jaeger:16686   phoenix:6006/v1/traces   prometheus:9090   loki:3100   grafana:3000
-mem0:8000         agentmemory:3111   cortexdb:3141
+mem0:8000         agentmemory:3111
 livekit:7880
 ```
 

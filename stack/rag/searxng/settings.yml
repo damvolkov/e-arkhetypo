@@ -40,7 +40,7 @@ outgoing:
 # Every upstream engine on (image 2026.9.17, probed one by one 2026-10-07): keyless ones answer; keyed ones are left to upstream.
 # yacy: the bundled rag/yacy peer (global = its index plus the P2P network).
 # Off: shadow libraries, and engines broken upstream (parse errors, crashes, HTTP/SSL/API errors).
-# Timeouts cap a query near 5 s with ~35 engines answering: clients like OpenHuman cut at 10 s.
+# Timeouts cap a query near 5 s with ~35 engines answering: agent clients cut at 10 s.
 engines:
   - {name: "360search", disabled: false, inactive: false}
   - {name: "360search videos", disabled: false, inactive: false}

@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
       - id: next
         env:
@@ -57,6 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.next.outputs.tag }}
         run: |
+          git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git tag "$TAG"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf '%s:%s' 'x-access-token' "$GH_TOKEN" | base64 -w0)" push origin "$TAG"
           gh release create "$TAG" --latest --verify-tag --generate-notes || gh release edit "$TAG" --latest=true
 

@@ -6,11 +6,13 @@ import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 
 import httpx
 import networkx as nx
+from docling.datamodel.pipeline_options import ProcessingPipeline
 from docling_graph import run_pipeline
+from docling_graph.core.extractors.docling_serve_client import DoclingServeClient
 from docling_graph.core.exporters.cypher_exporter import CypherExporter
 from docling_graph.exceptions import DoclingGraphError
 from falkordb import FalkorDB
@@ -40,6 +42,8 @@ class Settings(BaseSettings):
     falkordb_password: SecretStr = SecretStr("falkordb")
     template: Template = Template.DOCUMENT
     contract: str = "auto"
+    docling_config: Literal["ocr", "vision"] = "ocr"
+    vlm_preset: str = "granite_docling_v2_500m"
 
 
 class Built(BaseModel):
@@ -60,7 +64,24 @@ GATE: Final = asyncio.Semaphore(1)
 ##### PIPELINE #####
 
 
-def _extract(source: str, settings: Settings, template: Template) -> nx.DiGraph:
+_ORIG_SERVE_OPTIONS = DoclingServeClient._options
+
+
+def _extract(
+    source: str,
+    settings: Settings,
+    template: Template,
+    docling_config: Literal["ocr", "vision"],
+    vlm_preset: str,
+) -> nx.DiGraph:
+    ### docling 2.152.0 leaves `vlm_pipeline_preset=None`, so docling-serve 1.41.0 falls back to 258M v1 instead of V2.
+    def _patched_options(self: DoclingServeClient):
+        opts = _ORIG_SERVE_OPTIONS(self)
+        if opts.pipeline == ProcessingPipeline.VLM:
+            opts.vlm_pipeline_preset = vlm_preset
+        return opts
+
+    DoclingServeClient._options = _patched_options  # type: ignore[method-assign]
     context = run_pipeline(
         {
             "source": source,
@@ -72,6 +93,7 @@ def _extract(source: str, settings: Settings, template: Template) -> nx.DiGraph:
             "llm_overrides": {
                 "connection": {"base_url": settings.llm_url, "api_key": settings.llm_key.get_secret_value()}
             },
+            "docling_config": docling_config,
             "docling_serve_url": settings.docling_url,
             "processing_mode": "many-to-one",
             "extraction_contract": settings.contract,
@@ -149,10 +171,17 @@ def _falkor(state) -> FalkorDB:
     return db
 
 
-async def _build(request: Request, source: str, name: str, template: Template) -> Built:
+async def _build(
+    request: Request,
+    source: str,
+    name: str,
+    template: Template,
+    docling_config: Literal["ocr", "vision"],
+    vlm_preset: str,
+) -> Built:
     state = request.app.state
     async with GATE:
-        graph = await asyncio.to_thread(_extract, source, state.settings, template)
+        graph = await asyncio.to_thread(_extract, source, state.settings, template, docling_config, vlm_preset)
         statements = await asyncio.to_thread(_statements, graph)
         await asyncio.to_thread(_load, _falkor(state), name, statements)
     return Built(graph=name, nodes=graph.number_of_nodes(), edges=graph.number_of_edges(), statements=len(statements))
@@ -204,12 +233,22 @@ async def graph_file(
     file: Annotated[UploadFile, File()],
     graph: Annotated[str, Form(pattern=GRAPH_NAME)] = "docling",
     template: Annotated[Template | None, Form()] = None,
+    docling_config: Annotated[Literal["ocr", "vision"] | None, Form()] = None,
+    vlm_preset: Annotated[str | None, Form()] = None,
 ) -> Built:
     """Build the graph of an uploaded document into FalkorDB."""
+    st = request.app.state.settings
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / Path(file.filename or "upload").name
         target.write_bytes(await file.read())
-        return await _build(request, str(target), graph, template or request.app.state.settings.template)
+        return await _build(
+            request,
+            str(target),
+            graph,
+            template or st.template,
+            docling_config or st.docling_config,
+            vlm_preset or st.vlm_preset,
+        )
 
 
 @app.post("/graph/url")
@@ -218,6 +257,16 @@ async def graph_url(
     url: Annotated[str, Form()],
     graph: Annotated[str, Form(pattern=GRAPH_NAME)] = "docling",
     template: Annotated[Template | None, Form()] = None,
+    docling_config: Annotated[Literal["ocr", "vision"] | None, Form()] = None,
+    vlm_preset: Annotated[str | None, Form()] = None,
 ) -> Built:
     """Build the graph of a document the server fetches into FalkorDB."""
-    return await _build(request, url, graph, template or request.app.state.settings.template)
+    st = request.app.state.settings
+    return await _build(
+        request,
+        url,
+        graph,
+        template or st.template,
+        docling_config or st.docling_config,
+        vlm_preset or st.vlm_preset,
+    )

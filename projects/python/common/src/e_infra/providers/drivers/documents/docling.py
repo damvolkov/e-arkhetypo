@@ -19,12 +19,12 @@ import base64
 from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Final, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, ClassVar, Final, NotRequired, Self, TypedDict, Unpack
 
 import anyio
 import msgspec
 
-from e_infra.infra.config.providers import DoclingImages
+from e_infra.infra.config.providers import DoclingImages, DoclingPipeline
 from e_infra.infra.errors import DocumentError, HTTPError, HTTPTimeoutError, ProviderError
 from e_infra.infra.logger import logger
 from e_infra.ports.documents import Document, DocumentConversion
@@ -85,6 +85,12 @@ class DoclingOptions(TypedDict):
     pictures: bool
     charts: bool
     code: bool
+    pipeline: NotRequired[DoclingPipeline]
+    vlm_preset: NotRequired[str | None]
+    heading_hierarchy: NotRequired[bool]
+    picture_description: NotRequired[bool]
+    picture_preset: NotRequired[str | None]
+    table_preset: NotRequired[str | None]
 
 
 ##### DRIVER #####
@@ -143,8 +149,18 @@ class DoclingDriver:
             "do_picture_classification": conf["pictures"],
             "do_chart_extraction": conf["charts"],
             "do_code_enrichment": conf["code"],
+            "pipeline": str(pipeline := conf.get("pipeline", DoclingPipeline.STANDARD)),
+            "do_pdf_heading_hierarchy": conf.get("heading_hierarchy", True),
+            "do_picture_description": conf.get("picture_description", False),
             "document_timeout": timeout.total_seconds() if timeout is not None else None,
             **({"ocr_lang": list(conf["ocr_lang"])} if conf["ocr_lang"] else {}),
+            **(
+                {"vlm_pipeline_preset": vlm_preset}
+                if pipeline is DoclingPipeline.VLM and (vlm_preset := conf.get("vlm_preset")) is not None
+                else {}
+            ),
+            **({"picture_description_preset": pic_preset} if (pic_preset := conf.get("picture_preset")) else {}),
+            **({"table_structure_preset": tbl_preset} if (tbl_preset := conf.get("table_preset")) else {}),
         }
         return configured | dict(overrides or {})
 

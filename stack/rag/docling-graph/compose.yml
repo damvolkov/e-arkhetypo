@@ -8,8 +8,6 @@
 #
 # Needs on the host's loopback: rag/docling (:45800), the LLM slot (llm/vllm :45100), gdb/falkordb (:45018 on the
 # host: findr-falkordb). Override with DG_* (DG_DOCLING_URL, DG_LLM_URL, DG_FALKORDB_PORT…).
-name: docling-graph
-
 services:
 
   docling-graph:

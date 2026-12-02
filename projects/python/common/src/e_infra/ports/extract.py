@@ -9,4 +9,5 @@ from e_infra.ports.provider import Provider
 class ExtractPort(Provider, Protocol):
     """The page's facts (title, author, date, url) ride first as front matter; None when it holds no main content."""
 
-    async def extract(self, html: bytes, *, url: str | None = None) -> str | None: ...
+    async def extract(self, html: bytes, *, url: str | None = None) -> str | None:
+        """The main text of an HTML page, or None when nothing readable is found."""

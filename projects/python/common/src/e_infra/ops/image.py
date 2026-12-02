@@ -35,11 +35,14 @@ PAD: Final[int] = 4
 BACKGROUND: Final[str] = "#060c15"
 FOREGROUND: Final[str] = "#166b7e"
 PREFIX: Final[str] = "e"
+COLOR_HEX: Final[re.Pattern[str]] = re.compile(r"#[0-9a-fA-F]{6}")
 
 ##### TYPES #####
 
 
 class Glyph(StrEnum):
+    """The letters of the alphabet the glyph bank draws."""
+
     A = "A"
     B = "B"
     C = "C"
@@ -172,7 +175,6 @@ GLYPHS: Final[Mapping[Glyph, tuple[Rect, ...]]] = MappingProxyType(
 )
 
 GLYPH_CHARS: Final[frozenset[str]] = frozenset(glyph.value for glyph in Glyph)
-COLOR_HEX: Final[re.Pattern[str]] = re.compile(r"#[0-9a-fA-F]{6}")
 
 ##### GENERATOR #####
 

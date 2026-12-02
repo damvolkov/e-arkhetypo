@@ -18,7 +18,7 @@ MAKEFLAGS += --no-print-directory
 export PYTHONPATH := $(CURDIR)/src
 
 ##### TARGETS #####
-.PHONY: help install sync lock lint type arch validate seal harden hooks test integration cov offline docs docs-build check ci release ci-vars clean gates
+.PHONY: help install sync lock lint type arch validate seal harden hooks test integration cov offline docs docs-build check ci release ci-vars clean law
 
 help:
 	@printf "$(BOLD)$(CYAN)$(PROJECT)$(RESET) $(GRAY)· uv · ruff · ty · tach · pytest · zensical — the python infra blueprint of every e-stack system$(RESET)\n\n"
@@ -56,8 +56,8 @@ seal: ## the project's Claude hooks and settings match their seal, .claude/SHA25
 harden: ## zizmor audit of GitHub Actions workflows (templates assemble them at generation)
 	@test -d .github/workflows && uv run zizmor --persona=regular .github/workflows || echo "no workflows assembled: e-taxis writes them"
 
-gates: ## gates/rules.yml, the house laws no tool names (e-nous law 21): rules against their cases, tree/shape/syntax, genealogy/parity
-	@failed=0; for phase in test check semantic; do echo "== $$phase"; uv run python -m gates.engine $$phase || failed=1; done; exit $$failed
+law: ## the house laws no tool names (e-law, catalog eager) [P=paths]
+	@uv run law check $(P)
 
 hooks: ## run all prek hooks on every file (ruff, ty, tach, zizmor, gitleaks)
 	@uv run prek run --all-files
@@ -93,8 +93,8 @@ docs-build: ## strict docs build to site/
 	@uv run zensical build --strict
 
 # — aggregate —
-check: lint type arch validate seal test ## fast local gate: lint + type + arch + validate + test
-ci: lint type arch validate seal harden docs-build cov ## full pipeline: every gate CI runs, in one command
+check: lint type arch validate law seal test ## fast local gate: lint + type + arch + validate + law + test
+ci: lint type arch validate law seal harden docs-build cov ## full pipeline: every gate CI runs, in one command
 
 # — release —
 release: ## cut a GitHub release via the release workflow [args: patch|minor|major]

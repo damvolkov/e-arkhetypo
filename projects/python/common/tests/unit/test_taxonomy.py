@@ -85,7 +85,7 @@ ALWAYS_SHIPPED: Final = [
 
 
 @pytest.mark.parametrize("path", ALWAYS_SHIPPED, ids=[str(path.relative_to(PACKAGE)) for path in ALWAYS_SHIPPED])
-def test_taxonomy_nothing_always_shipped_imports_the_opt_in_infra(path: Path) -> None:
+async def test_taxonomy_nothing_always_shipped_imports_the_opt_in_infra(path: Path) -> None:
     taken = {name for name in _imported_names(path) if name.startswith(OPT_IN)}
     assert not taken, (
         f"{path.relative_to(PACKAGE)} imports {sorted(taken)}: an opt-in package, excluded by cli, tui and graph"
@@ -95,7 +95,7 @@ def test_taxonomy_nothing_always_shipped_imports_the_opt_in_infra(path: Path) ->
 @pytest.mark.parametrize(
     ("folder", "path"), CASES, ids=[f"{folder}:{path.relative_to(PACKAGE)}" for folder, path in CASES]
 )
-def test_taxonomy_imports_obey_the_table(folder: str, path: Path) -> None:
+async def test_taxonomy_imports_obey_the_table(folder: str, path: Path) -> None:
     breaking = _imported(path) & FORBIDDEN[folder]
     assert not breaking, (
         f"{path.relative_to(PACKAGE)} imports {sorted(breaking)}, which the table forbids a {folder} module"
@@ -120,14 +120,14 @@ def _providers() -> list[tuple[str, type]]:
 PROVIDERS: Final = _providers()
 
 
-def test_taxonomy_every_provider_module_holds_a_provider() -> None:
+async def test_taxonomy_every_provider_module_holds_a_provider() -> None:
     held = {cls.__module__ for _, cls in PROVIDERS}
     expected = {_dotted(path) for folder in ("providers/drivers", "providers/adapters") for path in _modules(folder)}
     assert held == expected
 
 
 @pytest.mark.parametrize(("folder", "cls"), PROVIDERS, ids=[cls.__name__ for _, cls in PROVIDERS])
-def test_taxonomy_provider_declares_spec_and_lifecycle(folder: str, cls: type) -> None:
+async def test_taxonomy_provider_declares_spec_and_lifecycle(folder: str, cls: type) -> None:
     spec = getattr(cls, "spec", None)
     assert isinstance(spec, ProviderSpec), f"{cls.__name__} declares no ProviderSpec"
     assert all(callable(getattr(cls, name, None)) for name in LIFECYCLE), f"{cls.__name__} lacks part of the lifecycle"
@@ -143,7 +143,7 @@ PROVIDER_PATHS: Final = [path for nature in NATURES for path in _modules(f"provi
 
 
 @pytest.mark.parametrize("path", PROVIDER_PATHS, ids=[str(path.relative_to(PACKAGE)) for path in PROVIDER_PATHS])
-def test_taxonomy_provider_sits_at_nature_capability_name(path: Path) -> None:
+async def test_taxonomy_provider_sits_at_nature_capability_name(path: Path) -> None:
     nature, capability, _ = path.relative_to(PACKAGE / "providers").parts
     assert nature in NATURES
     assert capability in PORTS, f"{path.relative_to(PACKAGE)}: {capability!r} is no module of ports/"
@@ -164,20 +164,20 @@ def _port_of(capability: str) -> type:
 
 
 @pytest.mark.parametrize(("folder", "cls"), PROVIDERS, ids=[cls.__name__ for _, cls in PROVIDERS])
-def test_taxonomy_provider_meets_the_port_of_its_folder(folder: str, cls: type) -> None:
+async def test_taxonomy_provider_meets_the_port_of_its_folder(folder: str, cls: type) -> None:
     capability = cls.__module__.split(".")[-2]
     port = _port_of(capability)
     missing = sorted(member for member in get_protocol_members(port) if not hasattr(cls, member))
     assert not missing, f"{cls.__name__} does not meet {port.__name__}: lacks {missing}"
 
 
-def test_taxonomy_provider_class_names_are_unique() -> None:
+async def test_taxonomy_provider_class_names_are_unique() -> None:
     names = Counter(cls.__name__ for _, cls in PROVIDERS)
     assert not [name for name, count in names.items() if count > 1]
 
 
 @pytest.mark.parametrize(("folder", "cls"), PROVIDERS, ids=[cls.__name__ for _, cls in PROVIDERS])
-def test_taxonomy_provider_class_carries_its_nature(folder: str, cls: type) -> None:
+async def test_taxonomy_provider_class_carries_its_nature(folder: str, cls: type) -> None:
     assert cls.__name__.endswith(folder.removeprefix("providers/").title().removesuffix("s"))
 
 
@@ -199,5 +199,5 @@ def _takes_settings() -> list[Path]:
     ]
 
 
-def test_taxonomy_no_module_below_the_root_takes_settings() -> None:
+async def test_taxonomy_no_module_below_the_root_takes_settings() -> None:
     assert not [str(path.relative_to(PACKAGE)) for path in _takes_settings()]

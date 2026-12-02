@@ -146,12 +146,16 @@ class OTelSpan:
 
     ############################################################
 
+    ##### PUBLIC #####
+
     @property
     def trace_id(self) -> str:
+        """The span's trace id, as 32 hex digits."""
         return format(self._span.get_span_context().trace_id, "032x")
 
     @property
     def span_id(self) -> str:
+        """The span's own id, as 16 hex digits."""
         return format(self._span.get_span_context().span_id, "016x")
 
     @property
@@ -160,12 +164,15 @@ class OTelSpan:
         return self._settled
 
     def record(self, attributes: Mapping[str, AttributeValue]) -> None:
+        """Sets attributes on the span, named for the span's role."""
         self._span.set_attributes(self._common_named(self._role, attributes))
 
     def event(self, name: str, attributes: Mapping[str, AttributeValue]) -> None:
+        """Adds a named event with attributes to the span."""
         self._span.add_event(name, self._common_named(self._role, attributes))
 
     def status(self, status: SpanStatus, description: str | None = None) -> None:
+        """Writes the span's verdict; a description is kept on ERROR only."""
         ### OTel accepts a description on ERROR only: anything else would be dropped with a warning.
         self._span.set_status(Status(STATUSES[status], description if status is SpanStatus.ERROR else None))
         self._settled = True
@@ -198,7 +205,7 @@ class OTelDriver:
         self._provider: TracerProvider | None = None
         self._tracer: Tracer | None = None
 
-    ##### PRIVATE METHODS #####
+    ##### PRIVATE #####
 
     def _enter_exporter(self) -> SpanExporter:
         """The OTLP exporter for the configured transport, headers and deadline."""

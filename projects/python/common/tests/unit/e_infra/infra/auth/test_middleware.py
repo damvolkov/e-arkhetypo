@@ -56,7 +56,7 @@ async def test_middleware_excluded_route_never_resolved(client: AsyncTestClient[
     ],
     ids=["unknown", "anonymous", "forbidden"],
 )
-def test_middleware_refusals(error: type[UnknownTokenError], status: int, challenge: str | None) -> None:
+async def test_middleware_refusals(error: type[UnknownTokenError], status: int, challenge: str | None) -> None:
     refused = REFUSALS[error](detail="why")
     assert (refused.status_code, refused.detail, (refused.headers or {}).get("WWW-Authenticate")) == (
         status,

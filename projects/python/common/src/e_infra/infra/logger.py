@@ -26,21 +26,40 @@ from structlog.typing import (
 from e_infra.infra.config.infra import Env
 from e_infra.infra.proxy import LazyProxy
 
+### a value a log line carries, or a serializer's fallback hands back: anything at all is the contract.
+type Value = object  # law: ignore[symbolon.no-object]
+### what a composition root hands `setup` to mask every line before it is rendered: a line in, a line out.
+type Redact = Callable[[EventDict], EventDict]
+DEFAULT_ENV: Final[Env] = Env.DEV
+DEFAULT_LEVEL: Final[int] = logging.INFO
+DEFAULT_ORDER: Final[Sequence[str]] = ()
+DEFAULT_SEP: Final[str] = " || "
+DEFAULT_HEAD_SEP: Final[str] = " | "
+DEFAULT_KV_FMT: Final[str] = "{key}: {value}"
+DEFAULT_LEVEL_WIDTH: Final[int] = 8
+DEFAULT_STREAM: Final[TextIO] = sys.stdout
+TIMESTAMP_KEY: Final[str] = "timestamp"
+LEVEL_KEY: Final[str] = "level"
+EVENT_KEY: Final[str] = "event"
+EXCEPTION_KEY: Final[str] = "exception"
+RESET: Final[str] = "\033[0m"
+DIM: Final[str] = "\033[2m"
+LEVEL_COLORS: Final[Mapping[str, str]] = MappingProxyType({
+    "debug": "\033[36m",
+    "info": "\033[32m",
+    "warning": "\033[33m",
+    "error": "\033[31m",
+    "critical": "\033[1;31m",
+})  # fmt: skip
+
 
 ##### TYPES #####
 @runtime_checkable
 class TextSink(Protocol):
     """What ELogger genuinely consumes from a stream: the tty probe at construction. Nothing else."""
 
-    def isatty(self) -> bool: ...
-
-
-### a value a log line carries, or a serializer's fallback hands back: anything at all is the contract.
-type Value = object  # ast-grep-ignore: object-annotation
-
-
-### what a composition root hands `setup` to mask every line before it is rendered: a line in, a line out.
-type Redact = Callable[[EventDict], EventDict]
+    def isatty(self) -> bool:
+        """Whether the stream is a terminal."""
 
 
 class RendererOptions(TypedDict, total=False):
@@ -54,31 +73,10 @@ class RendererOptions(TypedDict, total=False):
 
 
 ##### DEFAULTS #####
-DEFAULT_ENV: Final[Env] = Env.DEV
-DEFAULT_LEVEL: Final[int] = logging.INFO
-DEFAULT_ORDER: Final[Sequence[str]] = ()
-DEFAULT_SEP: Final[str] = " || "
-DEFAULT_HEAD_SEP: Final[str] = " | "
-DEFAULT_KV_FMT: Final[str] = "{key}: {value}"
-DEFAULT_LEVEL_WIDTH: Final[int] = 8
-DEFAULT_STREAM: Final[TextIO] = sys.stdout
 
 ##### EVENT DICT KEYS (SET BY STRUCTLOG PROCESSORS) #####
-TIMESTAMP_KEY: Final[str] = "timestamp"
-LEVEL_KEY: Final[str] = "level"
-EVENT_KEY: Final[str] = "event"
-EXCEPTION_KEY: Final[str] = "exception"
 
 ##### ANSI #####
-RESET: Final[str] = "\033[0m"
-DIM: Final[str] = "\033[2m"
-LEVEL_COLORS: Final[Mapping[str, str]] = MappingProxyType({
-    "debug": "\033[36m",
-    "info": "\033[32m",
-    "warning": "\033[33m",
-    "error": "\033[31m",
-    "critical": "\033[1;31m",
-})  # fmt: skip
 
 
 ##### RENDERER #####
@@ -113,7 +111,18 @@ class ELogger:
                 palette, self._dim, self._reset = dict.fromkeys(LEVEL_COLORS, ""), "", ""
         self._levels = {lvl: f"{color}{lvl.upper():<{level_width}}{self._reset}" for lvl, color in palette.items()}
 
+    ##### PRIVATE #####
+
+    @staticmethod
+    def _setup_redact(redact: Redact, _logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
+        return redact(event_dict)
+
+    ############################################################
+
+    ##### PUBLIC #####
+
     def __call__(self, _logger: WrappedLogger, _method: str, event_dict: EventDict) -> str:
+        """One event as a line: timestamp, level and message, then its fields, then the exception."""
         ts = event_dict.pop(TIMESTAMP_KEY, "")
         level = event_dict.pop(LEVEL_KEY, "")
         event = event_dict.pop(EVENT_KEY, "")
@@ -123,12 +132,6 @@ class ELogger:
         head = self._head_sep.join((f"{self._dim}{ts}{self._reset}", label, str(event)))
         line = self._sep.join((head, *(self._kv_fmt.format(key=k, value=event_dict[k]) for k in keys)))
         return "\n".join(filter(None, (line, exc)))
-
-    @staticmethod
-    def _setup_redact(redact: Redact, _logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
-        return redact(event_dict)
-
-    ############################################################
 
     ##### BOOTSTRAP #####
 

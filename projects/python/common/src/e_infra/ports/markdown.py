@@ -24,6 +24,8 @@ class MarkdownPort(Provider, Protocol):
     `detect` names the format of a file from its name and bytes — an archive as the office format it is, else
     `zip` —, None when it is outside the spectrum. `extension` only says what the bytes are, not who reads them."""
 
-    def detect(self, name: str, data: bytes) -> str | None: ...
+    def detect(self, name: str, data: bytes) -> str | None:
+        """The format of a named file read from its bytes, or None when it is not one the converter handles."""
 
-    async def convert(self, data: bytes, *, extension: str) -> MDConversion: ...
+    async def convert(self, data: bytes, *, extension: str) -> MDConversion:
+        """The Markdown the bytes of a file with the given extension convert to."""

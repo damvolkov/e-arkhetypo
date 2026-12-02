@@ -107,12 +107,14 @@ class GCSBlobDriver:
         return self._common_meta(item)
 
     async def get(self, key: str) -> bytes:
+        """The bytes stored under a key."""
         try:
             return await self.storage.download(self._bucket, f"{self._prefix}{key}", timeout=self._timeout)
         except FAILURES as error:
             raise self._common_error(key, error) from error
 
     async def head(self, key: str) -> BlobMeta | None:
+        """The metadata of the object under a key, or None when it does not exist."""
         try:
             item = await self.storage.download_metadata(self._bucket, f"{self._prefix}{key}", timeout=self._timeout)
         except FAILURES as error:

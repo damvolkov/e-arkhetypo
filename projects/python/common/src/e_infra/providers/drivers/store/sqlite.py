@@ -28,7 +28,7 @@ class SqliteDriver:
         self._path, self._timeout = path, timeout
         self._db: aiosqlite.Connection | None = None
 
-    ##### PRIVATE METHODS #####
+    ##### PRIVATE #####
 
     @staticmethod
     @contextmanager
@@ -80,6 +80,7 @@ class SqliteDriver:
         return True
 
     async def get(self, key: str) -> bytes | None:
+        """The bytes stored under a key, or None when absent."""
         logger.debug("sqlite get", key=key)
         with self._common_guard():
             async with self.db.execute(SqliteQuery.GET.sql, (key,)) as cursor:
@@ -87,12 +88,14 @@ class SqliteDriver:
         return None if row is None else row[0]
 
     async def set(self, key: str, value: bytes) -> None:
+        """Stores bytes under a key, committed at once."""
         logger.debug("sqlite set", key=key, size=len(value))
         with self._common_guard():
             await self.db.execute(SqliteQuery.SET.sql, (key, value))
             await self.db.commit()
 
     async def delete(self, key: str) -> None:
+        """Removes a key, committed at once."""
         logger.debug("sqlite delete", key=key)
         with self._common_guard():
             await self.db.execute(SqliteQuery.DELETE.sql, (key,))

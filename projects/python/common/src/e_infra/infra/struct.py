@@ -35,7 +35,7 @@ BUILTINS: Final[tuple[type, ...]] = (dict, list, tuple, str, int, float)
 TRUSTED: Final[ContextVar[bool]] = ContextVar("struct_trusted", default=False)
 
 ### an instance of whichever checked model or type the caller names: anything at all is the contract.
-type Checked = object  # ast-grep-ignore: object-annotation
+type Checked = object  # law: ignore[symbolon.no-object]
 
 
 class CheckedStruct(msgspec.Struct, frozen=True):
@@ -52,10 +52,14 @@ class CheckedStruct(msgspec.Struct, frozen=True):
                     twin = msgspec.convert(builtins, type(self), dec_hook=self.dec_hook)
                 _ = [force_setattr(self, name, getattr(twin, name)) for name in self.__struct_fields__]
 
+    ##### PRIVATE #####
+
     def _post_init_check(self) -> None:
         """Cross-field rules, raising `ValueError`; a single field's rule belongs to its type."""
 
     ############################################################
+
+    ##### PUBLIC #####
 
     @staticmethod
     def dec_hook(kind: type, value: JSON) -> Checked:

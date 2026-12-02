@@ -18,7 +18,7 @@ def registry(repo: Path) -> CodeRegistry:
     return CodeRegistry(repo / ENGINE_PATH, package="e_infra")
 
 
-def test_every_level_of_the_hierarchy_is_registered_by_path(registry: CodeRegistry) -> None:
+async def test_every_level_of_the_hierarchy_is_registered_by_path(registry: CodeRegistry) -> None:
     assert registry["e_infra"].kind is Kind.PACKAGE
     assert registry["e_infra.ops.file"].kind is Kind.MODULE
     assert str(registry["e_infra.ops.file"].doc).startswith("ops/file: what a file is")
@@ -32,7 +32,7 @@ def test_every_level_of_the_hierarchy_is_registered_by_path(registry: CodeRegist
     assert registry["e_infra.ops.crypto.TokenShape.JWS"].value == "2"
 
 
-def test_module_facts_read_the_source_without_importing(registry: CodeRegistry) -> None:
+async def test_module_facts_read_the_source_without_importing(registry: CodeRegistry) -> None:
     settings = registry["e_infra.infra.settings"]
     assert settings.kind is Kind.MODULE
     assert str(settings.doc).startswith("infra/settings: the one `Settings`")
@@ -47,7 +47,7 @@ def test_module_facts_read_the_source_without_importing(registry: CodeRegistry) 
     )  ### PEP 695 generics: the parameters live in the name, not the bases.
 
 
-def test_discover_sweeps_selects_and_filters(registry: CodeRegistry) -> None:
+async def test_discover_sweeps_selects_and_filters(registry: CodeRegistry) -> None:
     assert {"e_infra.ops.file.FileFinder", "e_infra.ops.compose.StackCompose"} <= set(registry.discover(Kind.CLASS))
     found = registry.discover("BaseSettings")
     assert "e_infra.infra.config.infra.InfraSettings" in found
@@ -59,7 +59,7 @@ def test_discover_sweeps_selects_and_filters(registry: CodeRegistry) -> None:
         registry.discover(cast("Any", 42))
 
 
-def test_children_and_mapping_surface(registry: CodeRegistry) -> None:
+async def test_children_and_mapping_surface(registry: CodeRegistry) -> None:
     ops = registry.children("e_infra.ops")
     assert {"e_infra.ops.compose", "e_infra.ops.file", "e_infra.ops.registry"} <= set(ops)
     assert "e_infra.ops.file.FileFinder" not in ops  ### one level down, never deeper
@@ -68,7 +68,7 @@ def test_children_and_mapping_surface(registry: CodeRegistry) -> None:
     assert set(iter(registry)) == set(registry.scan())
 
 
-def test_snapshot_is_canonical_and_stable(registry: CodeRegistry, repo: Path) -> None:
+async def test_snapshot_is_canonical_and_stable(registry: CodeRegistry, repo: Path) -> None:
     assert registry.snapshot() == CodeRegistry(repo / ENGINE_PATH, package="e_infra").snapshot()
 
 
@@ -76,7 +76,7 @@ async def test_ascan_answers_like_scan(registry: CodeRegistry) -> None:
     assert await registry.ascan() == registry.scan()
 
 
-def test_broken_empty_and_hidden_scopes_fail_loudly_or_are_invisible(tmp_path: Path) -> None:
+async def test_broken_empty_and_hidden_scopes_fail_loudly_or_are_invisible(tmp_path: Path) -> None:
     pkg = tmp_path / "pkg"
     pkg.mkdir()
     (pkg / "__init__.py").write_text('"""pkg: the fixture."""\n')
@@ -99,7 +99,7 @@ def test_broken_empty_and_hidden_scopes_fail_loudly_or_are_invisible(tmp_path: P
         CodeRegistry(void).scan()
 
 
-def test_pep695_underscored_relative_and_raw_facts(tmp_path: Path) -> None:
+async def test_pep695_underscored_relative_and_raw_facts(tmp_path: Path) -> None:
     pkg = tmp_path / "src" / "demo"
     pkg.mkdir(parents=True)
     (pkg / "_hidden.py").write_text(

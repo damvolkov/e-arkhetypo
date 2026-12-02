@@ -43,7 +43,7 @@ async def test_otel_satisfies_the_ports(exporter: InMemorySpanExporter) -> None:
             assert isinstance(span, SpanPort)
 
 
-def test_every_kind_and_status_maps_to_the_sdk() -> None:
+async def test_every_kind_and_status_maps_to_the_sdk() -> None:
     assert set(KINDS) == set(SpanKind)
     assert set(STATUSES) == set(SpanStatus)
 
@@ -110,14 +110,14 @@ async def test_nested_spans_share_the_trace(exporter: InMemorySpanExporter) -> N
 
 
 ##### EXPORT #####
-def test_http_exporter_built_with_headers_and_deadline() -> None:
+async def test_http_exporter_built_with_headers_and_deadline() -> None:
     exporter = OTelExporter.http("http://collector:4318", {"x-key": "k"}, 3.0)
     assert isinstance(exporter, HTTPExporter)
     exporter.shutdown()
 
 
 @pytest.mark.parametrize("endpoint", ["http://collector:4317", "https://collector:4317"])
-def test_grpc_exporter_built_for_plain_and_tls_collectors(endpoint: str) -> None:
+async def test_grpc_exporter_built_for_plain_and_tls_collectors(endpoint: str) -> None:
     exporter = OTelExporter.grpc(endpoint, {"x-key": "k"}, 3.0)
     assert isinstance(exporter, GrpcExporter)
     exporter.shutdown()
@@ -204,7 +204,7 @@ async def test_otel_lifecycle_and_an_unhealthy_provider_are_logged(
 
 
 ##### ROLES — the service's vocabulary in OTel's and OpenInference's words #####
-def test_every_role_has_a_kind_and_a_convention() -> None:
+async def test_every_role_has_a_kind_and_a_convention() -> None:
     assert set(ROLES) == set(SpanRole)
 
 

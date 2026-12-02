@@ -26,4 +26,5 @@ class WatchPort(Provider, Protocol):
 
     def changes(
         self, folder: str, *, ignored: Sequence[str], debounce: timedelta, quiet: timedelta, polling: bool
-    ) -> AsyncIterator[set[tuple[WatchChange, str]]]: ...
+    ) -> AsyncIterator[set[tuple[WatchChange, str]]]:
+        """Batches of `(change, path)` gathered over `debounce`, an empty batch after `quiet` with no events."""

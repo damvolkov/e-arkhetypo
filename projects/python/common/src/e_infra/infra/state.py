@@ -14,7 +14,7 @@ from collections.abc import Iterator, MutableMapping
 from typing import Any
 
 ### a leaf of the graph: stores, engines, lists — anything at all is what the tree holds.
-type Leaf = object  # ast-grep-ignore: object-annotation
+type Leaf = object  # law: ignore[symbolon.no-object]
 
 
 ##### TYPES #####
@@ -31,6 +31,7 @@ class State(MutableMapping[str, Leaf]):
         object.__setattr__(self, "_sealed", False)
 
     ##### PRIVATE #####
+
     def _common_check_writable(self) -> None:
         match self._sealed:
             case True:
@@ -38,6 +39,10 @@ class State(MutableMapping[str, Leaf]):
                 raise RuntimeError(msg)
             case _:
                 pass
+
+    ############################################################
+
+    ##### PUBLIC #####
 
     ##### MAPPING CORE #####
     def __getitem__(self, name: str) -> Leaf:

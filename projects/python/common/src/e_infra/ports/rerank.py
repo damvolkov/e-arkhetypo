@@ -12,4 +12,5 @@ if TYPE_CHECKING:
 class RerankPort(Provider, Protocol):
     """What one embedding per text, made before the question exists, cannot do."""
 
-    async def rerank(self, question: str, texts: Sequence[str]) -> list[float]: ...
+    async def rerank(self, question: str, texts: Sequence[str]) -> list[float]:
+        """A relevance score per text for the question, in order."""

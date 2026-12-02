@@ -52,6 +52,7 @@ class TokenMiddleware(AbstractAuthenticationMiddleware):
         self._locate = locate
 
     async def authenticate_request(self, connection: Connection) -> AuthenticationResult:
+        """The caller the request's bearer resolves to; a refusal from the resolver becomes its HTTP error."""
         resolver = self._locate(connection.app)
         try:
             caller = await resolver.resolve(connection.headers.get("authorization", ""))

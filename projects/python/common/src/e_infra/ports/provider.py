@@ -59,7 +59,8 @@ class Provider(Protocol):
 
     async def __aexit__(self, *exc: object) -> None: ...
 
-    async def health(self) -> bool: ...
+    async def health(self) -> bool:
+        """True when the provider serves; raises the reason when it is down."""
 
 
 ##### OPENED #####

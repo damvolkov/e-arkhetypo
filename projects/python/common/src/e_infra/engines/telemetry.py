@@ -42,7 +42,7 @@ class TelemetryEngine:
 
     ### Anything at all is a log field's contract: the value is kept as is when a span can hold it, else as text.
     @staticmethod
-    def _common_plain(value: object) -> AttributeValue:  # ast-grep-ignore: object-annotation
+    def _common_plain(value: object) -> AttributeValue:  # law: ignore[symbolon.no-object]
         return value if isinstance(value, str | bool | int | float) else str(value)
 
     @staticmethod
@@ -123,7 +123,7 @@ class TelemetryEngine:
                 self.guard("record", lambda: span.record(attributes))
 
     ### Anything at all is a log field's contract; `_common_plain` writes what a span cannot hold as text.
-    def event(self, name: str, attributes: Mapping[str, object]) -> None:  # ast-grep-ignore: object-annotation
+    def event(self, name: str, attributes: Mapping[str, object]) -> None:  # law: ignore[symbolon.no-object]
         """A timestamped point on the current span; values a provider cannot hold are written as text."""
         match CURRENT.get():
             case None:
@@ -133,6 +133,7 @@ class TelemetryEngine:
                 self.guard("event", lambda: span.event(name, plain))
 
     def status(self, status: SpanStatus, description: str | None = None) -> None:
+        """Marks the current span with a status and an optional description; nothing without a span."""
         match CURRENT.get():
             case None:
                 return

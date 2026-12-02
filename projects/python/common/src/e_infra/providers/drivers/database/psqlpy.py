@@ -99,24 +99,31 @@ class PsqlpyStatements:
     ##### PUBLIC #####
 
     async def execute(self, query: Query, params: Sequence[Cell] = ()) -> None:
+        """Runs a statement, discarding its rows."""
         await self._common_call(self._on.execute(query.sql, self._common_params(params)))
 
     async def fetch(self, query: Query, params: Sequence[Cell] = ()) -> Sequence[Row]:
+        """The rows a statement returns."""
         return (await self._common_call(self._on.fetch(query.sql, self._common_params(params)))).result()
 
     async def row(self, query: Query, params: Sequence[Cell] = ()) -> Row | None:
+        """The first row a statement returns, or None when it returns none."""
         return next(iter(await self.fetch(query, params)), None)
 
     async def many(self, query: Query, params: Sequence[Sequence[Cell]]) -> None:
+        """Runs a statement once per parameter set."""
         await self._common_call(self._on.execute_many(query.sql, [self._common_params(each) for each in params]))
 
     async def script(self, sql: Script) -> None:
+        """Runs a multi-statement script."""
         await self._common_call(self._on.execute_batch(sql))
 
     def transaction(self) -> AbstractAsyncContextManager[Self]:
+        """The statements themselves: this connection is already one transaction scope."""
         return self._common_self()
 
     def connection(self) -> AbstractAsyncContextManager[Self]:
+        """The statements themselves: this connection is already held."""
         return self._common_self()
 
 
@@ -252,40 +259,49 @@ class PsqlpyDriver:
             admin.close()
 
     async def execute(self, query: Query, params: Sequence[Cell] = ()) -> None:
+        """Runs a statement on a pooled connection, discarding its rows."""
         logger.debug("psqlpy execute", params=len(params))
         async with self.connection() as held:
             await held.execute(query, params)
 
     async def fetch(self, query: Query, params: Sequence[Cell] = ()) -> Sequence[Row]:
+        """The rows a statement returns, on a pooled connection."""
         logger.debug("psqlpy fetch", params=len(params))
         async with self.connection() as held:
             return await held.fetch(query, params)
 
     async def row(self, query: Query, params: Sequence[Cell] = ()) -> Row | None:
+        """The first row a statement returns, or None when it returns none."""
         return next(iter(await self.fetch(query, params)), None)
 
     async def many(self, query: Query, params: Sequence[Sequence[Cell]]) -> None:
+        """Runs a statement once per parameter set, on a pooled connection."""
         logger.debug("psqlpy many", sets=len(params))
         async with self.connection() as held:
             await held.many(query, params)
 
     async def script(self, sql: Script) -> None:
+        """Runs a multi-statement script on a pooled connection."""
         logger.debug("psqlpy script")
         async with self.connection() as held:
             await held.script(sql)
 
     def transaction(self) -> AbstractAsyncContextManager[QueryPort]:
+        """A held connection inside one transaction, committed on a clean exit and rolled back on error."""
         logger.debug("psqlpy transaction")
         return self._common_held(transactional=True)
 
     def connection(self) -> AbstractAsyncContextManager[QueryPort]:
+        """A held connection outside any transaction."""
         return self._common_held(transactional=False)
 
     async def listen(self, channel: str, callback: Notify) -> None:
+        """Registers a callback for a channel's notifications, listening on the channel with its first callback."""
         held = channel in self._channels
         self._channels.setdefault(channel, []).append(callback)
         _ = held or await self._listen_renewed()
 
     async def unlisten(self, channel: str, callback: Notify) -> None:
+        """Removes a callback; the channel is released with its last one."""
         held = self._channels.get(channel, [])
         _ = callback in held and held.remove(callback)

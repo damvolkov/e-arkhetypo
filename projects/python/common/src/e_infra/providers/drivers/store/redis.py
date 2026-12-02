@@ -30,7 +30,7 @@ class RedisDriver:
         self._url, self._pool, self._timeout = url, pool, timeout
         self._client: redis.Redis | None = None
 
-    ##### PRIVATE METHODS #####
+    ##### PRIVATE #####
 
     @staticmethod
     @contextmanager
@@ -77,6 +77,7 @@ class RedisDriver:
         return True
 
     async def get(self, key: str) -> bytes | None:
+        """The bytes stored under a key, or None when absent."""
         logger.debug("redis get", key=key)
         with self._common_guard():
             match await self.client.get(key):
@@ -87,11 +88,13 @@ class RedisDriver:
                     return found
 
     async def set(self, key: str, value: bytes) -> None:
+        """Stores bytes under a key."""
         logger.debug("redis set", key=key, size=len(value))
         with self._common_guard():
             await self.client.set(key, value)
 
     async def delete(self, key: str) -> None:
+        """Removes a key."""
         logger.debug("redis delete", key=key)
         with self._common_guard():
             await self.client.delete(key)

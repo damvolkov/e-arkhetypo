@@ -188,9 +188,7 @@ class HeaderTui(Widget):
         self.main = main
         self.sub = sub
 
-    ############################################################
-
-    ##### PRIVATE METHODS #####
+    ##### PRIVATE #####
 
     @staticmethod
     def _common_cells(glyphs: list[tuple[str, ...]]) -> int:
@@ -338,12 +336,15 @@ class HeaderTui(Widget):
     ##### PUBLIC #####
 
     def validate_main(self, value: str) -> str:
+        """The title in upper case, the only form the glyph font draws."""
         return value.upper()
 
     def get_content_height(self, container: Size, viewport: Size, width: int) -> int:  # noqa: ARG002 — textual's sizing contract
+        """The masthead's height in rows at the given width."""
         return len(self._common_lines(width))
 
     def render(self) -> Text:
+        """The masthead as centred, coloured half-block rows."""
         width = self.size.width
         lines = self._common_lines(width)
         left = " " * max(0, (width - len(lines[0])) // 2)

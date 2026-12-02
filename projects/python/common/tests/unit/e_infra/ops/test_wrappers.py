@@ -13,7 +13,7 @@ async def test_latency_measures_an_awaited_block() -> None:
     assert latency.ms >= 10
 
 
-def test_latency_live_inside_frozen_after() -> None:
+async def test_latency_live_inside_frozen_after() -> None:
     with LatencyWrapper() as latency:
         first = latency.ms
         second = latency.ms
@@ -22,14 +22,14 @@ def test_latency_live_inside_frozen_after() -> None:
     assert latency.ms == frozen
 
 
-def test_latency_frozen_when_the_block_raises() -> None:
+async def test_latency_frozen_when_the_block_raises() -> None:
     latency, msg = LatencyWrapper(), "boom"
     with pytest.raises(ValueError, match=msg), latency:
         raise ValueError(msg)
     assert latency.ms == latency.ms > 0
 
 
-def test_latency_reentry_restarts_the_clock() -> None:
+async def test_latency_reentry_restarts_the_clock() -> None:
     latency = LatencyWrapper()
     with latency:
         pass

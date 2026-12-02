@@ -33,4 +33,5 @@ class FastPage(msgspec.Struct, frozen=True, kw_only=True):
 class PagesPort(Provider, Protocol):
     """Every page of a document read at once: what decides which pages a deep reader is asked for."""
 
-    async def parse(self, data: bytes) -> tuple[FastPage, ...]: ...
+    async def parse(self, data: bytes) -> tuple[FastPage, ...]:
+        """Every page of the document, parsed in one pass."""

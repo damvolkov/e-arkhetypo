@@ -114,6 +114,7 @@ class LiteparseAdapter:
         logger.info("liteparse closed")
 
     async def health(self) -> bool:
+        """Whether the parser is open."""
         try:
             _ = self.parser
         except ProviderError as error:
@@ -122,6 +123,7 @@ class LiteparseAdapter:
         return True
 
     async def parse(self, data: bytes) -> tuple[FastPage, ...]:
+        """The pages parsed from a document's bytes."""
         logger.debug("liteparse parse", size=len(data))
         with self._common_guard():
             read = await self.parser.aparse(data)

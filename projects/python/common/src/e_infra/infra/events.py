@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 CAPACITY: Final[int] = 1000
 
 ### an event is anything at all: the publisher knows no listener, and a listener names the type it takes.
-type Event = object  # ast-grep-ignore: object-annotation
+type Event = object  # law: ignore[symbolon.no-object]
 type EventsHandler = Callable[[Event], Awaitable[None]]
 
 
@@ -35,7 +35,8 @@ type EventsHandler = Callable[[Event], Awaitable[None]]
 class EventsPort(Protocol):
     """What a producer may ask: announce one event, never waiting on a listener's work."""
 
-    async def publish(self, event: Event) -> None: ...
+    async def publish(self, event: Event) -> None:
+        """Announces one event to its listeners."""
 
 
 ##### MEMORY #####

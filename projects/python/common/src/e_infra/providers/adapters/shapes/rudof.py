@@ -80,4 +80,5 @@ class RudofShapesAdapter:
         return (await self.validate(b"", b"@prefix sh: <http://www.w3.org/ns/shacl#> .")).conforms is True
 
     async def validate(self, data: bytes, shapes: bytes, serialization: Serialization = Serialization.TURTLE) -> Report:
+        """The SHACL report of the data against the shapes, validated off the loop."""
         return await anyio.to_thread.run_sync(self._validate_run, data, shapes, serialization)

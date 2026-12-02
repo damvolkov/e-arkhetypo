@@ -112,37 +112,42 @@ class OxigraphTriplesAdapter:
         return True
 
     async def load(self, graph: str, data: bytes, serialization: Serialization) -> int:
+        """Loads the data into a named graph and returns the triples it added."""
         store, node = self.store, ox.NamedNode(graph)
 
         def run() -> int:
             store.load(data, format=FORMATS[serialization], to_graph=node)
-            return len(list(store.quads_for_pattern(None, None, None, node)))
+            return sum(1 for _ in store.quads_for_pattern(None, None, None, node))
 
         return await self._common_run(run)
 
     async def convert(self, data: bytes, source: Serialization, target: Serialization) -> bytes:
+        """The data re-serialized from the source format to the target one."""
         return await self._common_run(
             lambda: ox.serialize(ox.parse(data, format=FORMATS[source]), format=FORMATS[target]) or b""
         )
 
     async def dump(self, graph: str, serialization: Serialization = Serialization.NTRIPLES) -> bytes:
+        """A named graph serialized in the format; empty when it does not exist."""
         store = self.store
         return await self._common_run(
             lambda: store.dump(format=FORMATS[serialization], from_graph=ox.NamedNode(graph)) or b""
         )
 
     async def clear(self, graph: str) -> None:
+        """Removes a named graph, if it exists."""
         store = self.store
         await self._common_run(
             lambda: store.remove_graph(ox.NamedNode(graph)) if ox.NamedNode(graph) in store.named_graphs() else None
         )
 
     async def graphs(self) -> dict[str, int]:
+        """The triple count of every named graph."""
         store = self.store
 
         def run() -> dict[str, int]:
             counted = {
-                named.value: len(list(store.quads_for_pattern(None, None, None, named)))
+                named.value: sum(1 for _ in store.quads_for_pattern(None, None, None, named))
                 for named in store.named_graphs()
                 if isinstance(named, ox.NamedNode)
             }
@@ -186,9 +191,11 @@ class OxigraphTriplesAdapter:
             await self._common_run(cursor.clear)
 
     async def ask(self, sparql: str, substitutions: Mapping[str, Term] | None = None) -> bool:
+        """Whether a SPARQL ASK holds over the union of the graphs."""
         store, query = self.store, self._common_bound(sparql, substitutions)
         return await self._common_run(lambda: bool(store.query(query, use_default_graph_as_union=True)))
 
     async def update(self, sparql: str) -> None:
+        """Applies a SPARQL update to the store."""
         store = self.store
         await self._common_run(lambda: store.update(sparql))

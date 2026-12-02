@@ -52,7 +52,7 @@ class WreqDriver:
         self._headers = {"User-Agent": agent, **headers}
         self._client: wreq.Client | None = None
 
-    ##### PRIVATE METHODS #####
+    ##### PRIVATE #####
 
     def _common_url(self, path: str) -> str:
         ### wreq 0.12 drops the client's base_url for relative paths (BadScheme): join here, one place, every verb.

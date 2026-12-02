@@ -44,9 +44,19 @@ if TYPE_CHECKING:
 ##### TYPES #####
 type Owned = type | FunctionType
 type Member = Owned | ModuleType
+### the window detection reads: every magic number and a shebang sit well inside it.
+HEAD: Final[int] = 65_536
+TEXT: Final[str] = "txt"
+HTML: Final[str] = "html"
+### a page served with no extension in its address: its head says HTML, comments and white space aside.
+MARKUP: Final[re.Pattern[str]] = re.compile(
+    r"\A\ufeff?\s*(?:<!--.*?-->\s*)*<(?:!doctype\s+html|html)\b", re.IGNORECASE | re.DOTALL
+)
 
 
 class Kind(StrEnum):
+    """The kinds of symbol a file's structure lists: modules, classes and functions."""
+
     MODULES = auto()
     CLASSES = auto()
     FUNCTIONS = auto()
@@ -76,14 +86,6 @@ class FileDetection(msgspec.Struct, frozen=True, kw_only=True):
 
 
 ##### DETECTOR #####
-### the window detection reads: every magic number and a shebang sit well inside it.
-HEAD: Final[int] = 65_536
-TEXT: Final[str] = "txt"
-HTML: Final[str] = "html"
-### a page served with no extension in its address: its head says HTML, comments and white space aside.
-MARKUP: Final[re.Pattern[str]] = re.compile(
-    r"\A\ufeff?\s*(?:<!--.*?-->\s*)*<(?:!doctype\s+html|html)\b", re.IGNORECASE | re.DOTALL
-)
 
 
 class FileDetector:

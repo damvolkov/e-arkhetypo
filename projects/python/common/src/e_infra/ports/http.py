@@ -18,6 +18,8 @@ class HTTPPort(Provider, Protocol):
     JSON body is converted to. `raw` is the GET whose body leaves undecoded, `upload` the POST whose body is streamed,
     `delete` answers None for an empty body (204)."""
 
+    ##### PUBLIC #####
+
     @overload
     async def get[T](
         self, path: str, *, as_: type[T], within: timedelta | None = None, headers: Mapping[str, str] | None = None
@@ -52,7 +54,8 @@ class HTTPPort(Provider, Protocol):
 
     async def raw(
         self, path: str, *, within: timedelta | None = None, headers: Mapping[str, str] | None = None
-    ) -> bytes: ...
+    ) -> bytes:
+        """The body of a GET as bytes."""
 
     async def upload(
         self,
@@ -61,8 +64,10 @@ class HTTPPort(Provider, Protocol):
         *,
         within: timedelta | None = None,
         headers: Mapping[str, str] | None = None,
-    ) -> JSON: ...
+    ) -> JSON:
+        """The decoded JSON of a streamed request body sent to the path."""
 
     async def delete(
         self, path: str, *, within: timedelta | None = None, headers: Mapping[str, str] | None = None
-    ) -> JSON: ...
+    ) -> JSON:
+        """The decoded JSON a DELETE answers."""

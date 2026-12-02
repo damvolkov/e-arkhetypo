@@ -133,35 +133,49 @@ Ref = TypedDict("Ref", {"$ref": str})
 
 
 class Provenance(TypedDict):
+    """Where an element sits: its page number."""
+
     page_no: int
 
 
 class Cell(TypedDict):
+    """A table cell: its text and whether it heads a column."""
+
     text: NotRequired[str]
     column_header: NotRequired[bool]
 
 
 class Grid(TypedDict):
+    """A table's rows of cells."""
+
     grid: NotRequired[Sequence[Sequence[Cell]] | None]
 
 
 class Size(TypedDict):
+    """A width and a height."""
+
     width: NotRequired[float]
     height: NotRequired[float]
 
 
 class Image(TypedDict):
+    """A picture's location, media type and size."""
+
     uri: NotRequired[str | None]
     mimetype: NotRequired[str]
     size: NotRequired[Size | None]
 
 
 class Prediction(TypedDict):
+    """A class a model predicted and its confidence."""
+
     class_name: str
     confidence: NotRequired[float]
 
 
 class Annotation(TypedDict):
+    """A picture's annotation: its kind and the classes predicted."""
+
     kind: NotRequired[str]
     predicted_classes: NotRequired[Sequence[Prediction] | None]
 
@@ -184,6 +198,8 @@ class Node(TypedDict):
 
 
 class Body(TypedDict):
+    """The document body: its texts, tables and pictures as nodes."""
+
     texts: NotRequired[Sequence[Node] | None]
     tables: NotRequired[Sequence[Node] | None]
     pictures: NotRequired[Sequence[Node] | None]
@@ -236,7 +252,7 @@ class DocProcessor:
         self._pages = pages
         self._port = port
 
-    ##### PRIVATE — the source #####
+    ##### PRIVATE #####
 
     async def _process_read(self, source: bytes | Path, name: str) -> bytes:
         """The source's bytes, refused before they are read when over DOC_MAX_INPUT_BYTES — a path by its size on disk."""
@@ -249,8 +265,6 @@ class DocProcessor:
                 return raw
             case (_, path):
                 return await anyio.Path(path).read_bytes()
-
-    ##### PRIVATE — routing #####
 
     def _process_route(self, signals: Signals, elements: frozenset[Element]) -> list[int]:
         """The pages docling reads, ascending: none (docling absent, or LITE), all, or those whose signals DOC_ROUTE
@@ -325,8 +339,6 @@ class DocProcessor:
                 async with anyio.create_task_group() as group:
                     _ = [group.start_soon(convert, span, port) for span in spans]
                 return outcomes
-
-    ##### PRIVATE — the PDF, page by page #####
 
     async def _process_pdf(self, raw: bytes, name: str, elements: frozenset[Element]) -> Document:
         """A PDF: liteparse on every page, docling — when present — on the pages its signals route, one Document out."""
@@ -411,8 +423,6 @@ class DocProcessor:
         parts = [part.strip() for part in text.split(BREAK)] if text.strip() else []
         pages = range(span[0], span[1] + 1)
         return dict(zip(pages, parts, strict=True)) if len(parts) == len(pages) else {}
-
-    ##### PRIVATE — docling's document, read once #####
 
     @classmethod
     def _process_deep(cls, conversion: DocumentConversion, prefix: str, span: Span | None) -> Reading:
@@ -528,8 +538,6 @@ class DocProcessor:
         padded = [[*row, *[""] * (width - len(row))] for row in body]
         return pl.DataFrame(padded, schema=dict.fromkeys(names, pl.String()), orient="row")
 
-    ##### PRIVATE — any other document, whole #####
-
     async def _process_whole(self, raw: bytes, name: str, fmt: str, elements: frozenset[Element]) -> Document:
         """A non-PDF, whole: docling when it is present, asked and reads the format; anytomd otherwise, and in docling's
         place when docling fails on it."""
@@ -579,8 +587,6 @@ class DocProcessor:
             }
             for index, block in enumerate(blocks)
         ]
-
-    ##### PRIVATE — the document #####
 
     @staticmethod
     def _process_document(

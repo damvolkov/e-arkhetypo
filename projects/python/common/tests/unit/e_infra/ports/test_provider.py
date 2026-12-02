@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_spec_is_frozen_and_defaults_are_conservative() -> None:
+async def test_spec_is_frozen_and_defaults_are_conservative() -> None:
     spec = ProviderSpec("x", Locality.REMOTE, Workload.IO_BOUND, Isolation.LOOP)
     assert (spec.fork_safe, spec.pooled, spec.warmup, spec.memory_hint_mb) == (False, False, False, None)
     with pytest.raises(FrozenInstanceError):
@@ -26,7 +26,7 @@ def test_spec_is_frozen_and_defaults_are_conservative() -> None:
 
 
 @pytest.mark.parametrize("axis", [Locality, Workload, Isolation])
-def test_axes_are_string_enums(axis: type[Locality | Workload | Isolation]) -> None:
+async def test_axes_are_string_enums(axis: type[Locality | Workload | Isolation]) -> None:
     assert all(str(member) == member.value == member.name.lower() for member in axis)
 
 
@@ -60,5 +60,5 @@ async def test_opened_raises_the_provider_error_before_open_and_after_close(tmp_
         _ = driver.db
 
 
-def test_opened_read_on_the_class_is_the_descriptor() -> None:
+async def test_opened_read_on_the_class_is_the_descriptor() -> None:
     assert isinstance(SqliteDriver.db, Opened)

@@ -31,6 +31,8 @@ class Serialization(StrEnum):
 
 
 class TermKind(StrEnum):
+    """Whether a term is an IRI or a literal."""
+
     IRI = auto()
     LITERAL = auto()
 
@@ -49,18 +51,28 @@ class TriplesPort(Provider, Protocol):
     """`load` adds to a graph and answers its size; `graphs` counts each named graph; `convert` reads one syntax into
     another without touching the store; refusals are `TriplesError`."""
 
-    async def load(self, graph: str, data: bytes, serialization: Serialization) -> int: ...
+    ##### PUBLIC #####
 
-    async def convert(self, data: bytes, source: Serialization, target: Serialization) -> bytes: ...
+    async def load(self, graph: str, data: bytes, serialization: Serialization) -> int:
+        """Adds the data to a graph and answers the graph's size."""
 
-    async def dump(self, graph: str, serialization: Serialization = Serialization.NTRIPLES) -> bytes: ...
+    async def convert(self, data: bytes, source: Serialization, target: Serialization) -> bytes:
+        """The data read in one syntax and written in another, without touching the store."""
 
-    async def clear(self, graph: str) -> None: ...
+    async def dump(self, graph: str, serialization: Serialization = Serialization.NTRIPLES) -> bytes:
+        """The graph serialized in the given syntax."""
 
-    async def graphs(self) -> dict[str, int]: ...
+    async def clear(self, graph: str) -> None:
+        """Empties a graph."""
 
-    def select(self, sparql: str, substitutions: Mapping[str, Term] | None = None) -> AsyncGenerator[Binding]: ...
+    async def graphs(self) -> dict[str, int]:
+        """The size of each named graph, by name."""
 
-    async def ask(self, sparql: str, substitutions: Mapping[str, Term] | None = None) -> bool: ...
+    def select(self, sparql: str, substitutions: Mapping[str, Term] | None = None) -> AsyncGenerator[Binding]:
+        """The bindings a SPARQL SELECT yields, streamed, with the substitutions bound."""
 
-    async def update(self, sparql: str) -> None: ...
+    async def ask(self, sparql: str, substitutions: Mapping[str, Term] | None = None) -> bool:
+        """The answer to a SPARQL ASK, with the substitutions bound."""
+
+    async def update(self, sparql: str) -> None:
+        """Runs a SPARQL update."""

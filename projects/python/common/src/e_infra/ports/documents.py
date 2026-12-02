@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 ### msgspec cannot type JSON recursively: a document is a mapping of any JSON value.
-type Document = Mapping[str, object]  # ast-grep-ignore: object-annotation
+type Document = Mapping[str, object]  # law: ignore[symbolon.no-object]
 
 
 class DocumentConversion(msgspec.Struct, frozen=True, kw_only=True):
@@ -43,4 +43,5 @@ class DocumentPort(Provider, Protocol):
 
     async def convert(
         self, source: str | bytes | Path, *, filename: str | None = None, options: Mapping[str, JSON] | None = None
-    ) -> DocumentConversion: ...
+    ) -> DocumentConversion:
+        """The document read from a path, bytes or text source, as the conversion the reader produces."""

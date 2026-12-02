@@ -97,6 +97,7 @@ class PostgresCacheDriver[T]:
         logger.info("cache postgres closed", namespace=self._namespace)
 
     async def health(self) -> bool:
+        """Whether the database answers; an unhealthy one is logged and re-raised."""
         try:
             return await self._db.health()
         except ProviderError as error:
@@ -104,9 +105,11 @@ class PostgresCacheDriver[T]:
             raise
 
     async def get(self, key: str) -> T | None:
+        """The value cached under a key, or None when absent."""
         return (await self.many([key])).get(key)
 
     async def many(self, keys: Sequence[str]) -> dict[str, T]:
+        """The values cached under the keys, those absent left out."""
         logger.debug("cache postgres many", namespace=self._namespace, keys=len(keys))
         with self._common_guard():
             rows = await self._db.fetch(CacheQuery.GET, [self._namespace, list(keys)]) if keys else []
@@ -114,9 +117,11 @@ class PostgresCacheDriver[T]:
         return {entry.key: value for entry in entries if (value := self._common_decoded(entry.value)) is not None}
 
     async def put(self, key: str, value: T) -> None:
+        """Caches a value under a key."""
         await self.put_many({key: value})
 
     async def put_many(self, items: Mapping[str, T]) -> None:
+        """Caches every item in one batch, sharing one expiry."""
         expires = self._common_expires()
         rows = [[self._namespace, key, self._put_encoded(value), expires] for key, value in items.items()]
         logger.debug("cache postgres put many", namespace=self._namespace, keys=len(rows))

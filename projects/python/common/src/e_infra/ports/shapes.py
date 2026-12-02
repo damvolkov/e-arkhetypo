@@ -22,9 +22,15 @@ class Violation(msgspec.Struct, frozen=True, kw_only=True):
     component: str | None = None
     path: str | None = None
 
+    ##### PRIVATE #####
+
     @staticmethod
     def _key_local(iri: str | None) -> str:
         return (iri or "").rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+
+    ############################################################
+
+    ##### PUBLIC #####
 
     @property
     def key(self) -> str:
@@ -53,6 +59,5 @@ class Report(msgspec.Struct, frozen=True, kw_only=True):
 class ShapesPort(Provider, Protocol):
     """Data that does not parse is a `ShapesError`."""
 
-    async def validate(
-        self, data: bytes, shapes: bytes, serialization: Serialization = Serialization.TURTLE
-    ) -> Report: ...
+    async def validate(self, data: bytes, shapes: bytes, serialization: Serialization = Serialization.TURTLE) -> Report:
+        """The report of validating the data against the shapes; data that does not parse raises `ShapesError`."""

@@ -103,7 +103,7 @@ async def test_shapes_data_that_does_not_parse_is_a_shapes_error(shapes: ShapesP
         await shapes.validate(b"@prefix ex: <https://ex/> . ex:a ex:b", TINY, Serialization.TURTLE)
 
 
-def test_shapes_a_named_shape_is_its_own_key() -> None:
+async def test_shapes_a_named_shape_is_its_own_key() -> None:
     assert Violation(focus_node="x", source_shape="https://example.org/app#DriverShape").key == "DriverShape"
 
 

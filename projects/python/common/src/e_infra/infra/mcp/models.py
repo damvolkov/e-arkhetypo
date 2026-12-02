@@ -8,6 +8,7 @@ on `PATH/<name>`: POST, out of the OpenAPI spec, its options the access, the too
 caller rides in from the MCP endpoint's own request, resolved there once."""
 
 from collections.abc import Mapping
+from http import HTTPStatus
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
@@ -58,7 +59,7 @@ class MCPTool(msgspec.Struct, frozen=True, kw_only=True):
             dependencies=dict(dependencies),
             exception_handlers=dict(exception_handlers),
             include_in_schema=False,
-            status_code=200,
+            status_code=HTTPStatus.OK,
         )
 
 

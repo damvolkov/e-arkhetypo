@@ -31,7 +31,8 @@ DEFAULT_SIZES: Final[tuple[tuple[int, int], ...]] = ((80, 24), (140, 50))
 class SnapCompare(Protocol):
     """The ``snap_compare`` fixture of pytest-textual-snapshot: render an app at a size, compare it to the stored snapshot."""
 
-    def __call__(self, app: App[None], *, terminal_size: tuple[int, int]) -> bool: ...
+    def __call__(self, app: App[None], *, terminal_size: tuple[int, int]) -> bool:
+        """Renders the app at the terminal size and answers whether it matches the stored snapshot."""
 
 
 class GallerySnap:

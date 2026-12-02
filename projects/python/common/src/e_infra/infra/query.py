@@ -7,18 +7,8 @@ in logic: the port takes the member, and a migration file, run whole, is a `Scri
 from enum import Enum
 from typing import Final, LiteralString, NamedTuple, NewType
 
-
-class Query(NamedTuple):
-    """One statement: its SQL — a literal, never built from text — and what it does. A consumer's bank is an enum
-    whose members are `Query`: `class CacheQuery(Query, Enum)`; the port takes that member, never a string."""
-
-    sql: LiteralString
-    description: str
-
-
 ### a file of statements — a migration, a DDL — run whole: data versioned beside the code, never a member of a bank.
 Script = NewType("Script", str)
-
 ### one row per job: the queue row while it lives, else the log's last word; picks count the attempts; a retry's
 ### traceback is PgQueuer's RetryRequested, whose message is the failure it carries.
 READ: Final = """
@@ -51,6 +41,14 @@ LEFT JOIN LATERAL (
 """
 ### a job's filter: a kind and a state, either one NULL for any.
 WHERE: Final = "($1::text IS NULL OR kind = $1) AND ($2::text IS NULL OR state = $2)"
+
+
+class Query(NamedTuple):
+    """One statement: its SQL — a literal, never built from text — and what it does. A consumer's bank is an enum
+    whose members are `Query`: `class CacheQuery(Query, Enum)`; the port takes that member, never a string."""
+
+    sql: LiteralString
+    description: str
 
 
 class QueueQuery(Query, Enum):

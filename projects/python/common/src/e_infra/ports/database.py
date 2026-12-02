@@ -55,19 +55,28 @@ class QueryPort(Protocol):
     commit — what a session-level lock needs. A scope opened inside a scope is that scope. Every refusal is a
     `DatabaseError`; a vector column reads back as a list of floats through `::real[]`, on every driver."""
 
-    async def execute(self, query: Query, params: Sequence[Cell] = ()) -> None: ...
+    ##### PUBLIC #####
 
-    async def fetch(self, query: Query, params: Sequence[Cell] = ()) -> Sequence[Row]: ...
+    async def execute(self, query: Query, params: Sequence[Cell] = ()) -> None:
+        """Runs a statement for its effect, discarding any rows."""
 
-    async def row(self, query: Query, params: Sequence[Cell] = ()) -> Row | None: ...
+    async def fetch(self, query: Query, params: Sequence[Cell] = ()) -> Sequence[Row]:
+        """The rows a statement returns."""
 
-    async def many(self, query: Query, params: Sequence[Sequence[Cell]]) -> None: ...
+    async def row(self, query: Query, params: Sequence[Cell] = ()) -> Row | None:
+        """The first row a statement returns, or None when it returns none."""
 
-    async def script(self, sql: Script) -> None: ...
+    async def many(self, query: Query, params: Sequence[Sequence[Cell]]) -> None:
+        """Runs a statement once per parameter set."""
 
-    def transaction(self) -> AbstractAsyncContextManager[QueryPort]: ...
+    async def script(self, sql: Script) -> None:
+        """Runs a multi-statement script with no parameters."""
 
-    def connection(self) -> AbstractAsyncContextManager[QueryPort]: ...
+    def transaction(self) -> AbstractAsyncContextManager[QueryPort]:
+        """A scope whose statements commit together or roll back together."""
+
+    def connection(self) -> AbstractAsyncContextManager[QueryPort]:
+        """A scope on one connection held for its whole duration."""
 
 
 @runtime_checkable
@@ -80,6 +89,8 @@ class ListenPort(Protocol):
     """LISTEN on a database: each NOTIFY's payload on `channel` handed to every callback listening there, on one
     connection the driver holds; `unlisten` removes one callback, the channel released with its last."""
 
-    async def listen(self, channel: str, callback: Notify) -> None: ...
+    async def listen(self, channel: str, callback: Notify) -> None:
+        """Calls the callback with the payload of each NOTIFY on the channel."""
 
-    async def unlisten(self, channel: str, callback: Notify) -> None: ...
+    async def unlisten(self, channel: str, callback: Notify) -> None:
+        """Removes the callback from the channel; the channel is released with its last callback."""

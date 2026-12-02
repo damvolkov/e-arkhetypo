@@ -146,7 +146,7 @@ def without_docling(markdown: FakeMarkdown | None = None, **conf: Any) -> DocPro
         (DocMode.HYBRID, (DocSignal.COLUMNS,), []),
     ],
 )
-def test_route_follows_mode_and_signals(mode: DocMode, route: tuple[DocSignal, ...], expected: list[int]) -> None:
+async def test_route_follows_mode_and_signals(mode: DocMode, route: tuple[DocSignal, ...], expected: list[int]) -> None:
     signals = {1: (), 2: (), 3: (DocSignal.TABLE, DocSignal.GRAPHICS), 4: (DocSignal.SCANNED,)}
     assert processor(mode=mode, route=route)._process_route(signals, EVERY) == expected
 
@@ -167,7 +167,7 @@ def test_route_follows_mode_and_signals(mode: DocMode, route: tuple[DocSignal, .
         (list(range(10, 30)), {"concurrency": 1, "span": 8}, [(10, 17), (18, 25), (26, 29)]),
     ],
 )
-def test_spans_merge_gaps_and_balance_lanes(
+async def test_spans_merge_gaps_and_balance_lanes(
     pages: list[int], conf: dict[str, Any], spans: list[tuple[int, int]]
 ) -> None:
     assert processor(**conf)._process_spans(pages) == spans
@@ -182,7 +182,7 @@ def test_spans_merge_gaps_and_balance_lanes(
         ({4: (DocSignal.IMAGES,)}, False, True),
     ],
 )
-def test_a_span_asks_only_what_its_pages_need(
+async def test_a_span_asks_only_what_its_pages_need(
     signals: dict[int, tuple[DocSignal, ...]], ocr: bool, pictures: bool
 ) -> None:
     options = processor(tables=DoclingTables.FAST)._process_options((3, 4), signals, EVERY)
@@ -288,7 +288,7 @@ async def test_sections_span_engines() -> None:
     assert [section.page for section in sections] == sorted(section.page for section in sections)
 
 
-def test_header_rows_fold_into_unique_padded_columns() -> None:
+async def test_header_rows_fold_into_unique_padded_columns() -> None:
     frame = DocProcessor._process_frame(
         [["Item", "2025", "2025"], ["", "Q1", "Q1"]], [["Sales", "10"], ["Cost", "4", "5"]]
     )
@@ -297,7 +297,7 @@ def test_header_rows_fold_into_unique_padded_columns() -> None:
     assert DocProcessor._process_frame([], []).shape == (0, 0)
 
 
-def test_docling_pictures_decode_and_rank_classes() -> None:
+async def test_docling_pictures_decode_and_rank_classes() -> None:
     png = b"\x89PNG\r\n\x1a\n"
     node: Node = {
         "image": {
@@ -328,12 +328,12 @@ def test_docling_pictures_decode_and_rank_classes() -> None:
     [({}, (1, 9), 0), ({"prov": [{"page_no": 7}]}, (1, 9), 7), ({"prov": [{"page_no": 7}]}, (8, 9), 0), ({}, None, 1)],
     ids=["unplaced", "in-span", "off-span", "whole"],
 )
-def test_a_node_is_placed_on_its_page_in_the_span_or_on_none(node: Node, span: Span | None, page: int) -> None:
+async def test_a_node_is_placed_on_its_page_in_the_span_or_on_none(node: Node, span: Span | None, page: int) -> None:
     assert DocProcessor._process_place(node, span) == page
 
 
 ##### LABELS — nothing a reader saw is dropped #####
-def test_a_fast_page_keeps_every_block_its_shared_kinds_named_as_docling_names_them() -> None:
+async def test_a_fast_page_keeps_every_block_its_shared_kinds_named_as_docling_names_them() -> None:
     blocks = (
         PageBlock(kind="heading", text="Risk", level=1),
         PageBlock(kind="paragraph", text="body"),
@@ -357,7 +357,7 @@ def test_a_fast_page_keeps_every_block_its_shared_kinds_named_as_docling_names_t
     [({"$ref": "#/groups/1"}, "slide"), ({"$ref": "#/body"}, ""), (None, "")],
     ids=["grouped", "body", "orphan"],
 )
-def test_a_deep_node_names_the_group_it_sits_in(parent: Ref | None, group: str) -> None:
+async def test_a_deep_node_names_the_group_it_sits_in(parent: Ref | None, group: str) -> None:
     document: Body = {"groups": [{"label": "list"}, {"label": "slide"}]}
     node: Node = {"parent": parent, "self_ref": "#/texts/0", "label": "text"}
     assert DocProcessor._process_item(document, node, "", 1)["group"] == group
@@ -468,7 +468,7 @@ async def test_bytes_without_a_name_are_named_document_and_detected_by_their_mag
     ],
     ids=["text", "tables", "pictures", "formulas", "every"],
 )
-def test_route_narrows_to_what_the_elements_need(elements: set[Element], expected: list[int]) -> None:
+async def test_route_narrows_to_what_the_elements_need(elements: set[Element], expected: list[int]) -> None:
     signals = {1: (), 2: (DocSignal.TABLE,), 3: (DocSignal.GRAPHICS,), 4: (DocSignal.SCANNED,)}
     assert processor()._process_route(signals, frozenset(elements)) == expected
 
@@ -478,7 +478,9 @@ def test_route_narrows_to_what_the_elements_need(elements: set[Element], expecte
     [({Element.TABLES}, True, False), ({Element.PICTURES}, False, True), ({Element.TEXT}, False, False)],
     ids=["tables", "pictures", "text"],
 )
-def test_a_span_runs_no_model_its_elements_do_not_need(elements: set[Element], structure: bool, pictures: bool) -> None:
+async def test_a_span_runs_no_model_its_elements_do_not_need(
+    elements: set[Element], structure: bool, pictures: bool
+) -> None:
     options = processor()._process_options((3, 3), {3: (DocSignal.GRAPHICS,)}, frozenset(elements))
     assert (options.get("do_table_structure", True), "image_export_mode" not in options) == (structure, pictures)
 

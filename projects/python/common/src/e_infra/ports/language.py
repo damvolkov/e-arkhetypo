@@ -16,8 +16,13 @@ class LanguagePort(Provider, Protocol):
 
     annotator: str
 
-    def detect(self, text: str) -> tuple[str, float] | None: ...
+    ##### PUBLIC #####
 
-    def each(self, texts: Sequence[str]) -> list[str]: ...
+    def detect(self, text: str) -> tuple[str, float] | None:
+        """The text's ISO 639-1 code and the confidence in it, or None when nothing can be told."""
 
-    def document(self, texts: Sequence[str], langs: Sequence[str]) -> tuple[str, float] | None: ...
+    def each(self, texts: Sequence[str]) -> list[str]:
+        """The language of each text, in order; empty for one too short or too mixed."""
+
+    def document(self, texts: Sequence[str], langs: Sequence[str]) -> tuple[str, float] | None:
+        """The language most characters of the texts are in and its share, or None when nothing can be told."""

@@ -72,17 +72,17 @@ def _exceptions() -> dict[str, type[BaseException]]:
 EXCEPTIONS: Final = _exceptions()
 
 
-def test_errors_every_exception_is_defined_in_the_root() -> None:
+async def test_errors_every_exception_is_defined_in_the_root() -> None:
     strays = sorted(name for name in EXCEPTIONS if not name.startswith("e_infra.infra.errors."))
     assert not strays, f"exceptions defined outside infra/errors: {strays}"
 
 
-def test_errors_the_walk_finds_the_tree() -> None:
+async def test_errors_the_walk_finds_the_tree() -> None:
     assert {"e_infra.infra.errors.CoreError", "e_infra.infra.errors.TokenError"} <= EXCEPTIONS.keys()
 
 
 @pytest.mark.parametrize("name", [name for name in vars(errors) if name.endswith("Error")])
-def test_errors_everything_descends_from_core(name: str) -> None:
+async def test_errors_everything_descends_from_core(name: str) -> None:
     assert issubclass(getattr(errors, name), CoreError)
 
 
@@ -134,7 +134,7 @@ def test_errors_everything_descends_from_core(name: str) -> None:
         (TokenError, CryptoError),
     ],
 )
-def test_errors_tree_holds(child: type[BaseException], parent: type[BaseException]) -> None:
+async def test_errors_tree_holds(child: type[BaseException], parent: type[BaseException]) -> None:
     assert issubclass(child, parent)
 
 
@@ -152,19 +152,19 @@ def test_errors_tree_holds(child: type[BaseException], parent: type[BaseExceptio
         (ServiceError, EngineError),
     ],
 )
-def test_errors_branches_stay_apart(child: type[BaseException], stranger: type[BaseException]) -> None:
+async def test_errors_branches_stay_apart(child: type[BaseException], stranger: type[BaseException]) -> None:
     assert not issubclass(child, stranger)
 
 
-def test_errors_service_is_a_branch_of_the_root() -> None:
+async def test_errors_service_is_a_branch_of_the_root() -> None:
     assert ServiceError.__bases__ == (CoreError,)
 
 
-def test_errors_message_and_status_ride_along() -> None:
+async def test_errors_message_and_status_ride_along() -> None:
     http = HTTPError("down", 503)
     assert (http.message, http.status) == ("down", 503)
 
 
-def test_errors_token_carries_its_failure() -> None:
+async def test_errors_token_carries_its_failure() -> None:
     assert TokenError("bad", kind=TokenFailure.FORGED).kind is TokenFailure.FORGED
     assert TokenError("bad").kind is TokenFailure.MALFORMED

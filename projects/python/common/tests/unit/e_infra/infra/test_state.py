@@ -5,7 +5,7 @@ import pytest
 from e_infra.infra.state import State
 
 
-def test_deep_dynamic_assignment_from_zero() -> None:
+async def test_deep_dynamic_assignment_from_zero() -> None:
     state = State()
     state.buses.events.sinks = []
     state.buses.events.sinks.append("stdout")
@@ -13,13 +13,13 @@ def test_deep_dynamic_assignment_from_zero() -> None:
     assert sorted(state.buses) == ["events"]
 
 
-def test_open_reads_auto_vivify_and_stay_identity_stable() -> None:
+async def test_open_reads_auto_vivify_and_stay_identity_stable() -> None:
     state = State()
     ### Created on first touch, same child ever after.
     assert state.adapters is state.adapters
 
 
-def test_navigation_is_attribute_first() -> None:
+async def test_navigation_is_attribute_first() -> None:
     crypto = object()
     state = State(adapters=State(sqlite=object()), crypto=crypto)
     assert state.crypto is crypto
@@ -29,7 +29,7 @@ def test_navigation_is_attribute_first() -> None:
     assert len(state) == 2
 
 
-def test_seal_freezes_the_whole_subtree() -> None:
+async def test_seal_freezes_the_whole_subtree() -> None:
     state = State()
     state.adapters.sqlite = object()
     state.crypto = object()
@@ -43,7 +43,7 @@ def test_seal_freezes_the_whole_subtree() -> None:
         _ = state.nope
 
 
-def test_is_a_mapping_for_the_host_framework() -> None:
+async def test_is_a_mapping_for_the_host_framework() -> None:
     state = State()
     state.a.b = 1
     assert dict(state.a) == {"b": 1}
@@ -52,7 +52,7 @@ def test_is_a_mapping_for_the_host_framework() -> None:
     assert snapshot["a"] is state["a"]
 
 
-def test_item_surface_and_repr_while_open() -> None:
+async def test_item_surface_and_repr_while_open() -> None:
     state = State()
     state["crypto"] = object()
     assert "crypto" in state
@@ -64,7 +64,7 @@ def test_item_surface_and_repr_while_open() -> None:
     assert list(state) == []
 
 
-def test_seal_freezes_the_item_surface_too() -> None:
+async def test_seal_freezes_the_item_surface_too() -> None:
     state = State()
     state.a = 1
     state.seal()
@@ -74,7 +74,7 @@ def test_seal_freezes_the_item_surface_too() -> None:
         del state["a"]
 
 
-def test_private_lookups_never_vivify() -> None:
+async def test_private_lookups_never_vivify() -> None:
     state = State()
     with pytest.raises(AttributeError, match="_skeleton"):
         _ = state._skeleton

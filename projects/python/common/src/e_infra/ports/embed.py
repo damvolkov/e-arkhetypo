@@ -13,6 +13,8 @@ class EmbedPort(Provider, Protocol):
     """`query` marks texts that are questions (some models embed them with an instruction). `tokens` counts what the
     embedder's own tokenizer sees."""
 
-    async def embed(self, texts: Sequence[str], *, query: bool = False) -> list[list[float]]: ...
+    async def embed(self, texts: Sequence[str], *, query: bool = False) -> list[list[float]]:
+        """One vector per text, in order; `query` marks the texts as questions."""
 
-    def tokens(self, text: str) -> int: ...
+    def tokens(self, text: str) -> int:
+        """The number of tokens the embedder's tokenizer sees in the text."""

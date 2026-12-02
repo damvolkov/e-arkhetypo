@@ -59,25 +59,7 @@ class BaseSettings(SettingsBase):
         env_nested_delimiter="__",
     )
 
-    @classmethod
-    def settings_customise_sources(
-        cls,
-        settings_cls: type[SettingsBase],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        ### pydantic-settings reads these first-to-highest: kwargs beat env, the config file is the floor.
-        own = settings_cls.model_config.get("secrets_dir")
-        secrets = (file_secret_settings,) if own else cls._settings_customise_sources_secrets(settings_cls)
-        return (
-            init_settings,
-            env_settings,
-            dotenv_settings,
-            *secrets,
-            *cls._settings_customise_sources_files(settings_cls),
-        )
+    ##### PRIVATE #####
 
     @staticmethod
     def _settings_customise_sources_secrets(settings_cls: type[SettingsBase]) -> tuple[PydanticBaseSettingsSource, ...]:
@@ -89,3 +71,28 @@ class BaseSettings(SettingsBase):
     def _settings_customise_sources_files(settings_cls: type[SettingsBase]) -> tuple[PydanticBaseSettingsSource, ...]:
         """The configured config-file sources only: absent format, absent source."""
         return tuple(source(settings_cls) for key, source in FILE_SOURCES if settings_cls.model_config.get(key))
+
+    ############################################################
+
+    ##### PUBLIC #####
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[SettingsBase],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """The settings sources in precedence order: kwargs, environment, dotenv, secrets, then the config files."""
+        ### pydantic-settings reads these first-to-highest: kwargs beat env, the config file is the floor.
+        own = settings_cls.model_config.get("secrets_dir")
+        secrets = (file_secret_settings,) if own else cls._settings_customise_sources_secrets(settings_cls)
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            *secrets,
+            *cls._settings_customise_sources_files(settings_cls),
+        )

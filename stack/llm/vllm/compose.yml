@@ -1,6 +1,13 @@
 services:
   vllm:
-    image: vllm/vllm-openai:${VLLM_TAG:-v0.31.0}
+    # vLLM 0.30 + kvcached (./Dockerfile, both pinned: kvcached refuses vLLM 0.31): elastic KV. Idle, vLLM holds only
+    # its weights; under load the KV grows into free memory but never into the last (1 - KVCACHED_GPU_UTILIZATION) of
+    # the card — the live headroom of every other GPU tenant (TEI, docling...). --gpu-memory-utilization becomes the
+    # KV ceiling, not a reservation. Bench 2026-12-02: a foreign 4 GiB tenant + 320 saturating requests → free memory
+    # never under the margin, tenant alive, 320/320 ok. The margin must fit: weights + residents + headroom ≤ card —
+    # 0.85 with Gemma (18.1 GiB) + TEI (2.6) on a 4090 waits forever for its first KV block; 0.90 fits.
+    image: vllm-kvcached:${VLLM_KV_TAG:-0.30-67096ba}
+    build: .
     container_name: vllm
     hostname: vllm
     restart: unless-stopped
@@ -11,14 +18,23 @@ services:
     ports:
       # default 8000 — vLLM OpenAI-compatible server
       # default 8000 — the LLM slot, the same port strata takes
-      - "${LLM_PORT:-8000}:8000"
+      # loopback only: the dev endpoints (/sleep, /wake_up) are on. Containers reach it on the stack network.
+      - "127.0.0.1:${LLM_PORT:-8000}:8000"
     volumes:
       - vllm-cache:/root/.cache/huggingface
+      # torch.compile + CUDA-graph artifacts: without it every recreate recompiles.
+      - vllm-compile:/root/.cache/vllm
     environment:
       - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
       - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - KVCACHED_IPC_NAME=vllm
+      - KVCACHED_GPU_UTILIZATION=${KVCACHED_GPU_UTIL:-0.90}
+      - KVCACHED_MAX_CACHED_TOKENS=${KVCACHED_CACHED_TOKENS:-16000}
+      # sleep level 1 (weights to RAM, KV dropped): 6.6 s down, 1.7 s up, for tenants that need the whole card.
+      # Never level 2: it corrupts the AWQ weights on reload (2026-12-02).
+      - VLLM_SERVER_DEV_MODE=1
       # trazas a watch/phoenix, en el proyecto de jev: los spans de vLLM cuelgan del readout que los causó
       - OTEL_SERVICE_NAME=vllm
       - OTEL_RESOURCE_ATTRIBUTES=openinference.project.name=e-jev
@@ -58,6 +74,7 @@ services:
       --max-num-seqs ${VLLM_MAX_SEQS:-16}
       --max-num-batched-tokens ${VLLM_MAX_BATCHED:-2048}
       --enable-prefix-caching
+      --enable-sleep-mode
       --scheduling-policy priority
       --structured-outputs-config.backend xgrammar
       --structured-outputs-config.disable_any_whitespace true
@@ -83,6 +100,7 @@ services:
 
 volumes:
   vllm-cache:
+  vllm-compile:
 
 networks:
   stack:

@@ -15,6 +15,12 @@ services:
     labels:
       stack.category: "llm"
       stack.port: "8000"
+      # e-arbiter (stack/llm/arbiter): elastic on kvcached — weights + graphs + one request's KV floor.
+      arbiter.class: "elastic"
+      arbiter.elastic: "kvcached"
+      arbiter.request: "${VLLM_ARBITER_REQUEST:-19GiB}"
+      arbiter.url: "http://127.0.0.1:${LLM_PORT:-8000}"
+      arbiter.kv: "vllm"
     ports:
       # default 8000 — vLLM OpenAI-compatible server
       # default 8000 — the LLM slot, the same port strata takes

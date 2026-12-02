@@ -1,0 +1,10 @@
+# CPU fallback override for stack/rag/docling/compose.yml on nodes without NVIDIA GPU:
+#   docker compose -f compose.yml -f compose.cpu.yml up -d --wait
+services:
+  docling:
+    image: quay.io/docling-project/docling-serve-cpu:v1.41.0
+    deploy: {}
+    environment:
+      - DOCLING_DEVICE=cpu
+      - DOCLING_SERVE_DEFAULT_PIPELINE=standard
+      - DOCLING_SERVE_IDLE_UNLOAD_SECONDS=0

@@ -58,6 +58,13 @@ class DoclingBackend(StrEnum):
     PYPDFIUM2 = auto()
 
 
+class DoclingPipeline(StrEnum):
+    """Docling PDF/image pipeline: `standard` (layout + OCR + TableFormer) or `vlm` (Granite Docling V2)."""
+
+    STANDARD = auto()
+    VLM = auto()
+
+
 class OTelProtocol(StrEnum):
     """The OTLP transport to the collector: HTTP/protobuf (`<endpoint>/v1/traces`) or gRPC (`host:port`)."""
 
@@ -122,6 +129,12 @@ class ProviderSettings(BaseSettings):
     DOCLING_PICTURES: bool = False
     DOCLING_CHARTS: bool = False
     DOCLING_CODE: bool = False
+    DOCLING_PIPELINE: DoclingPipeline = DoclingPipeline.STANDARD
+    DOCLING_VLM_PRESET: str | None = "granite_docling_v2_500m"
+    DOCLING_HEADING_HIERARCHY: bool = True
+    DOCLING_PICTURE_DESCRIPTION: bool = False
+    DOCLING_PICTURE_PRESET: str | None = None
+    DOCLING_TABLE_PRESET: str | None = None
 
     ### TEI EMBED
     EMBED_URL: HttpUrl = HttpUrl("http://127.0.0.1:45110")

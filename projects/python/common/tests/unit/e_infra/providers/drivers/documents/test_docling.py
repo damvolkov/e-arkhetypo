@@ -12,6 +12,7 @@ from e_infra.infra.config.providers import (
     DoclingBackend,
     DoclingFormat,
     DoclingImages,
+    DoclingPipeline,
     DoclingTables,
 )
 from e_infra.infra.errors import DocumentError, HTTPError, HTTPTimeoutError, ProviderError
@@ -232,3 +233,28 @@ async def test_present_with_a_server_up_is_the_driver_open_on_the_stack(
         assert isinstance(driver, DoclingDriver)
         assert await driver.health()
     assert (absent(logs), logs.at("info", "docling")) == ([], ["docling opened", "docling closed"])
+
+
+async def test_vlm_pipeline_and_presets_flow_when_configured(docling_server: Any, http: HTTPPort) -> None:
+    async with DoclingDriver(
+        http,
+        **docling_args(
+            url=docling_server.url,
+            pipeline=DoclingPipeline.VLM,
+            vlm_preset="granite_docling_v2_500m",
+            heading_hierarchy=True,
+            picture_description=True,
+            picture_preset="gemma",
+            table_preset="tableformer_v2",
+        ),
+    ) as adapter:
+        await adapter.convert("https://example.org/scan.pdf")
+    opts = docling_server.sent["options"]
+    assert (
+        opts["pipeline"],
+        opts["vlm_pipeline_preset"],
+        opts["do_pdf_heading_hierarchy"],
+        opts["do_picture_description"],
+        opts["picture_description_preset"],
+        opts["table_structure_preset"],
+    ) == ("vlm", "granite_docling_v2_500m", True, True, "gemma", "tableformer_v2")

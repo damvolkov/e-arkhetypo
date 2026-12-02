@@ -462,14 +462,6 @@ approved = "Damien, 2026-12-02"
 expires = "2027-03-31"
 
 [[tool.law.exception]]
-rule = "ost.no-twin-module"
-path = "src/e_infra/infra/config"
-reach = "file"
-reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
 rule = "natures.infra-config"
 path = "src/e_infra/infra/config/agent.py"
 reach = "file"

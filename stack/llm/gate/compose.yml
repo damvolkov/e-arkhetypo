@@ -1,0 +1,67 @@
+# Scale-to-zero for the GPU embedding services (embed, reranker): a request to the gate wakes the container through
+# Sablier (blocking until it is healthy), a quiet GATE_SESSION stops it and frees its VRAM for the arbiter's other tenants.
+# The gate takes the network aliases `embed` and `reranker`: consumers keep http://embed:45110 and http://reranker:45120.
+# Sablier starts containers through e-arbiter's Docker-API socket (stack/llm/arbiter), which admits a GPU start before
+# forwarding it; GATE_DOCKER_HOST can point at /var/run/docker.sock where there is no arbiter (tests).
+# Sablier's /metrics (http://sablier:10000/metrics, stack network only, no host port) is what the arbiter scrapes.
+services:
+  gate:
+    build: .
+    image: caddy-sablier:${GATE_TAG:-2.11.2-1.0.2}
+    container_name: gate
+    hostname: gate
+    restart: unless-stopped
+    depends_on:
+      - sablier
+    labels:
+      stack.category: "llm"
+      stack.port: "45110"
+    ports:
+      - "${EMBED_PORT:-45110}:45110"
+      - "${RERANKER_PORT:-45120}:45120"
+    environment:
+      - GATE_SESSION=${GATE_SESSION:-15m}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    healthcheck:
+      # the admin API, never a site: a request through a site would wake a GPU
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      stack:
+        aliases:
+          - embed
+          - reranker
+
+  sablier:
+    image: sablierapp/sablier:1.22.1
+    container_name: sablier
+    hostname: sablier
+    restart: unless-stopped
+    labels:
+      stack.category: "llm"
+      stack.port: "10000"
+    command:
+      - start
+      - --provider.name=docker
+      - --sessions.default-duration=${GATE_SESSION:-15m}
+      - --provider.auto-stop-on-startup=true
+      - --provider.auto-warm-externally-started=true
+      - --server.metrics.enabled=true
+    environment:
+      - DOCKER_HOST=${GATE_DOCKER_HOST:-unix:///run/arbiter/docker.sock}
+    volumes:
+      - ../data/arbiter:/run/arbiter
+    healthcheck:
+      test: ["CMD", "sablier", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - stack
+
+networks:
+  stack:
+    name: stack

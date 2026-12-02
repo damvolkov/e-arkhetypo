@@ -15,7 +15,7 @@ categories:
 - tools
 - vdb
 - watch
-inputs_hash: e2d9f8fbad3f55cd8181c3246831a7d2f2c6d9646b8ef11fab72fa0d6a2c2699
+inputs_hash: f731bcd22daf498e56952a3d5ff71e7f26ee5213532ffb2e2f9211e4539f26d2
 services:
 - name: hermes
   category: agent
@@ -89,6 +89,15 @@ services:
   dependents: []
   closure: []
   level: 0
+- name: arbiter
+  category: llm
+  compose: stack/llm/arbiter/compose.yml
+  files: []
+  port: null
+  depends: []
+  dependents: []
+  closure: []
+  level: 0
 - name: ejev
   category: llm
   compose: stack/llm/ejev/compose.yml
@@ -114,15 +123,31 @@ services:
   category: llm
   compose: stack/llm/embed/compose.yml
   files: []
-  port: 80
+  port: 45110
   depends: []
   dependents:
   - agentmemory
+  - gate
   - mem0
   - openwebui
   - stirling
   closure: []
   level: 0
+- name: gate
+  category: llm
+  compose: stack/llm/gate/compose.yml
+  files:
+  - stack/llm/gate/Caddyfile
+  - stack/llm/gate/Dockerfile
+  port: 45110
+  depends:
+  - embed
+  - reranker
+  dependents: []
+  closure:
+  - embed
+  - reranker
+  level: 1
 - name: gliner
   category: llm
   compose: stack/llm/gliner/compose.yml
@@ -165,9 +190,10 @@ services:
   category: llm
   compose: stack/llm/reranker/compose.yml
   files: []
-  port: 80
+  port: 45120
   depends: []
-  dependents: []
+  dependents:
+  - gate
   closure: []
   level: 0
 - name: strata
@@ -183,7 +209,8 @@ services:
 - name: vllm
   category: llm
   compose: stack/llm/vllm/compose.yml
-  files: []
+  files:
+  - stack/llm/vllm/Dockerfile
   port: 8000
   depends:
   - phoenix
@@ -251,7 +278,8 @@ services:
 - name: docling
   category: rag
   compose: stack/rag/docling/compose.yml
-  files: []
+  files:
+  - stack/rag/docling/compose.cpu.yml
   port: 5001
   depends:
   - vllm
@@ -267,8 +295,6 @@ services:
   files:
   - stack/rag/docling-graph/Dockerfile
   - stack/rag/docling-graph/README.md
-  - stack/rag/docling-graph/__pycache__/sanitize.cpython-314.pyc
-  - stack/rag/docling-graph/__pycache__/template.cpython-314.pyc
   - stack/rag/docling-graph/app.py
   - stack/rag/docling-graph/docling-graph.service
   - stack/rag/docling-graph/sanitize.py

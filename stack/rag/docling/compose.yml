@@ -25,6 +25,11 @@ services:
     labels:
       stack.category: "rag"
       stack.port: "5001"
+      # e-arbiter: a burst tenant, reserved while it runs. Standard pipeline measured 2026-12-02 (4090): 0.8 GiB idle
+      # (CUDA context), 1.5 GiB peak converting; 2 GiB reserved. The 2B VLM preset needs ~8-10 GiB: run it per job, as
+      # its own tenant with a higher priority (vLLM sleeps for it), never as this service's default.
+      arbiter.class: "burst"
+      arbiter.request: "2GiB"
     ports:
       # Docling — extraccion de documentos
       - "${DOCLING_PORT:-5001}:5001"

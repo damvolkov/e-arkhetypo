@@ -15,7 +15,7 @@ categories:
 - tools
 - vdb
 - watch
-inputs_hash: "37da86dc2c460a1d2191b034cf432550333a2f8ac20d880cfc5f47f0737c37db"
+inputs_hash: "9d76e0d16a10dc8ee2f163e246302f28ed18215a266b124b1ff6dbf768f49b79"
 services:
 - name: hermes
   category: agent

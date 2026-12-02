@@ -8,6 +8,9 @@ services:
     labels:
       stack.category: "llm"
       stack.port: "8081"
+      # e-arbiter: an exclusive tenant — vLLM sleeps while it runs (6.9 GB at 32k context: no room beside a 26B).
+      arbiter.class: "exclusive"
+      arbiter.request: "8GiB"
     ports:
       # Clef-Flash (modelo de decisión, una pasada) — 8081 para no pisar a llamacpp (8080)
       - "${CLEF_PORT:-8081}:8080"

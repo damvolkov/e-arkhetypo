@@ -87,7 +87,7 @@ Issues = "https://github.com/damvolkov/e-arkhetypo/issues"
 [dependency-groups]
 lint = [
     ### the house laws: e-law runs the eager catalog (replaces the retired gates/ engine, 2026-12-02).
-    "e-law[python]>=0.5.4",
+    "e-law[python]>=0.5.6",
     "ruff>=0.17.6",
     "ty>=0.0.110",
     "tach>=0.35.3",
@@ -1298,30 +1298,6 @@ rule = "natures.provider-surname"
 path = "src/e_infra/providers/drivers/telemetry/otel.py"
 reach = "file"
 reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
-rule = "ost.tests-mirror-src"
-path = "tests/unit/e_infra/providers/adapters/shapes/test_contract.py"
-reach = "file"
-reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
-rule = "ost.tests-mirror-src"
-path = "tests/unit/e_infra/providers/adapters/triples/test_contract.py"
-reach = "file"
-reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
-rule = "ost.tests-mirror-src"
-path = "tests/unit/e_infra/providers/drivers/blob/test_contract.py"
-reach = "file"
-reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
 approved = "Damien, 2026-12-02"
 expires = "2027-03-31"
 

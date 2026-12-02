@@ -12,7 +12,7 @@ services:
       sablier.group: "embed"
       # e-arbiter: a burst tenant, started on demand by the gate — the model, its CUDA context and a batch.
       arbiter.class: "burst"
-      arbiter.request: "2GiB"
+      arbiter.request: "1600MiB"
     volumes:
       - embed-data:/data
     environment:
@@ -34,6 +34,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 120s
+      start_interval: 1s
     networks:
       - stack
 

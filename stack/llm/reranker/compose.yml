@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     labels:
       arbiter.class: "burst"
-      arbiter.request: "1536MiB"
+      arbiter.request: "1088MiB"
       stack.category: "llm"
       stack.port: "45120"
       # e-gate (stack/llm/gate) owns the host port and the `reranker` alias; Sablier starts and stops this container.
@@ -43,6 +43,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 120s
+      start_interval: 1s
     networks:
       - stack
 

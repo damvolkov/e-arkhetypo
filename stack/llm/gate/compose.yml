@@ -3,7 +3,6 @@
 # The gate takes the network aliases `embed` and `reranker`: consumers keep http://embed:45110 and http://reranker:45120.
 # Sablier starts containers through e-arbiter's Docker-API socket (stack/llm/arbiter), which admits a GPU start before
 # forwarding it; GATE_DOCKER_HOST can point at /var/run/docker.sock where there is no arbiter (tests).
-# Sablier's /metrics (http://sablier:10000/metrics, stack network only, no host port) is what the arbiter scrapes.
 services:
   gate:
     build: .
@@ -25,7 +24,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     healthcheck:
       # the admin API, never a site: a request through a site would wake a GPU
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:2019/config/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:2019/config/ || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -52,8 +51,11 @@ services:
       - --server.metrics.enabled=true
     environment:
       - DOCKER_HOST=${GATE_DOCKER_HOST:-unix:///run/arbiter/docker.sock}
+    ports:
+      # Sablier's API and /metrics on loopback only: the arbiter (host network) reads each session's expiry.
+      - "127.0.0.1:${SABLIER_PORT:-45131}:10000"
     volumes:
-      - ../data/arbiter:/run/arbiter
+      - arbiter-state:/run/arbiter
     healthcheck:
       test: ["CMD", "sablier", "health"]
       interval: 15s
@@ -65,3 +67,8 @@ services:
 networks:
   stack:
     name: stack
+
+volumes:
+  arbiter-state:
+    name: e-arbiter-state
+    external: true

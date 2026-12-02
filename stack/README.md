@@ -116,8 +116,9 @@ Puerto = default en host (`:container`). GPU = necesita `nvidia` runtime.
 | llm/llama | ggml-org/llama.cpp:server-cuda | 8082 | ✓ | expertos MoE en RAM (`--n-cpu-moe`); candidato aparcado: la CPU no se acerca a vLLM (medido 2026-10-28); modelos en el volumen `llama-models` |
 | llm/ikllama | ikawrakow/ik-llama-cpp:cu13-server | 8083 | ✓ | fork de llama.cpp afinado para CPU, mismos modelos (`llama-models`); `--parallel 1` hasta que la imagen traiga `-no-fidx` |
 | llm/ellm | damvolkov/e-llm:latest | 80 | ✓ | `config.yaml` |
-| llm/embed | hf/text-embeddings-inference:cpu-latest | 80 | | |
-| llm/reranker | hf/text-embeddings-inference:89-1.9 | 80 | ✓ | cross-encoder (`POST /rerank`), gte-multilingual-reranker-base; ~1 GiB de GPU, en CPU demasiado lento para una consulta |
+| llm/embed | hf/text-embeddings-inference:cpu-latest | 45110 | | tras `llm/gate` (`embed-tei`: sin puerto en el host, Sablier lo arranca y lo para) |
+| llm/reranker | hf/text-embeddings-inference:89-1.9 | 80 | ✓ | cross-encoder (`POST /rerank`), gte-multilingual-reranker-base; ~1 GiB de GPU, en CPU demasiado lento para una consulta; tras `llm/gate` (`reranker-tei`, :45120) |
+| llm/gate | build `caddy-sablier` (Caddy + sablier-caddy-plugin) + sablierapp/sablier:1.22.1 | 45110 · 45120 | | scale-to-zero de embed y reranker: la primera petición los despierta (bloquea hasta healthy), `GATE_SESSION` (15m) sin tráfico los para; alias `embed`/`reranker` en la red `stack`; Sablier arranca por el socket Docker de `llm/arbiter` (`GATE_DOCKER_HOST`) y publica `/metrics` en `sablier:10000` |
 | llm/gliner | edamlabs/gliner:0.1.3 | 5800 | | NER zero-shot (GLiNER bi-encoder, ONNX, CPU); registro de modelos en el volumen `gliner-models` (`:ro`), relleno a mano: ver su README |
 | speech/evoice | damvolkov/e-voice:latest | 80 | ✓ | `config.yaml` |
 | speech/speaches | speaches-ai/speaches:latest-cuda | 8000 | ✓ | `entrypoint.sh` |
@@ -148,7 +149,7 @@ Puerto = default en host (`:container`). GPU = necesita `nvidia` runtime.
 
 ```
 redis:6379        postgres:5432     qdrant:6333      minio:9000      gcs:4443      spanner:9010      falkordb:6379
-llm:8000/v1          clef:8081  jev:45160  llamacpp:8080  llama:8082  ikllama:8083  ellm:80      embed:80/v1  reranker:80  gliner:5800
+llm:8000/v1          clef:8081  jev:45160  llamacpp:8080  llama:8082  ikllama:8083  ellm:80      embed:45110/v1  reranker:45120  gliner:5800
 kokoro:8880/v1    fwhisper:8000     evoice:80        speaches:8000
 searxng:8080      yacy:8090         docling:5001      playwright:3000  pipelines:9099
 stirling:8080

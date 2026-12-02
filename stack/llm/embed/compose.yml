@@ -1,15 +1,18 @@
 services:
   embed:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
-    container_name: embed
-    hostname: embed
+    container_name: embed-tei
+    hostname: embed-tei
     restart: unless-stopped
     labels:
       stack.category: "llm"
-      stack.port: "80"
-    ports:
-      # TEI escucha por defecto en 80
-      - "${EMBED_PORT:-80}:80"
+      stack.port: "45110"
+      # e-gate (stack/llm/gate) owns the host port and the `embed` alias; Sablier starts and stops this container.
+      sablier.enable: "true"
+      sablier.group: "embed"
+      # e-arbiter: a burst tenant, started on demand by the gate — the model, its CUDA context and a batch.
+      arbiter.class: "burst"
+      arbiter.request: "1600MiB"
     volumes:
       - embed-data:/data
     environment:
@@ -20,17 +23,18 @@ services:
     # Eight: 1.1 GiB in all, 256 chunks p50 425 ms (2026-11-03, RTX 4090, 32 cores).
     command: >-
       --model-id ${EMBED_MODEL:-Qwen/Qwen3-Embedding-0.6B}
-      --port 80
+      --port 45110
       --max-batch-tokens ${EMBED_MAX_BATCH:-1024}
       --max-client-batch-size 512
       --tokenization-workers ${EMBED_TOKENIZERS:-8}
       --max-concurrent-requests 1024
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:80/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:45110/health || exit 1"]
       interval: 10s
       timeout: 10s
       retries: 10
       start_period: 120s
+      start_interval: 1s
     networks:
       - stack
 

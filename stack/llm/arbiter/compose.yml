@@ -1,6 +1,8 @@
 # e-arbiter: GPU memory arbiter for the GPU services of this stack (labels `arbiter.*`: vllm, reranker…).
 # One writer per host: this daemon leads; `docker exec e-arbiter arbiter run <name>` asks it to start a burst or an
 # exclusive tenant once its card is ready, `docker exec e-arbiter arbiter status` shows what it sees and would do.
+# The gate: Sablier (../gate) starts on-demand tenants through the Docker-API socket this daemon serves in its state
+# volume, so the arbiter makes room before each start; state.json there is what e-procs shows.
 # NVML through the NVIDIA runtime (capability utility: it holds no GPU memory), the Docker socket to drive containers,
 # the host's /proc to map a GPU process to its container (pid: host), loopback to reach vLLM's sleep endpoints.
 services:
@@ -16,6 +18,8 @@ services:
     environment:
       - ARBITER_MARGIN=${ARBITER_MARGIN:-512MiB}
       - ARBITER_TICK=${ARBITER_TICK:-2}
+      - ARBITER_GATE=/var/lib/e-arbiter/docker.sock
+      - SABLIER_URL=http://127.0.0.1:${SABLIER_PORT:-45131}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - arbiter-state:/var/lib/e-arbiter
@@ -34,3 +38,4 @@ services:
 
 volumes:
   arbiter-state:
+    name: e-arbiter-state

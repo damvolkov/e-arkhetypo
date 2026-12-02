@@ -1,0 +1,32 @@
+# One site per GPU service: a request wakes its container through Sablier (blocking until it is healthy), then proxies.
+# The admin API stays on the container's loopback (not published): the healthcheck reads it, a site request would wake a GPU.
+{
+	auto_https off
+	admin localhost:2019
+}
+
+:45110 {
+	route {
+		sablier http://sablier:10000 {
+			names embed-tei
+			session_duration {$GATE_SESSION:15m}
+			blocking {
+				timeout 90s
+			}
+		}
+		reverse_proxy embed-tei:45110
+	}
+}
+
+:45120 {
+	route {
+		sablier http://sablier:10000 {
+			names reranker-tei
+			session_duration {$GATE_SESSION:15m}
+			blocking {
+				timeout 90s
+			}
+		}
+		reverse_proxy reranker-tei:45120
+	}
+}

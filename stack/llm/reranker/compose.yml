@@ -2,15 +2,17 @@ services:
   reranker:
     # TEI's CUDA image per GPU generation: 89 = Ada (RTX 40xx); `1.9` Ampere 80, `86-1.9` Ampere 86, `turing-1.9`.
     image: ghcr.io/huggingface/text-embeddings-inference:89-1.9
-    container_name: reranker
-    hostname: reranker
+    container_name: reranker-tei
+    hostname: reranker-tei
     restart: unless-stopped
     labels:
-      arbiter.class: "resident"
+      arbiter.class: "burst"
+      arbiter.request: "1088MiB"
       stack.category: "llm"
-      stack.port: "80"
-    ports:
-      - "${RERANKER_PORT:-80}:80"
+      stack.port: "45120"
+      # e-gate (stack/llm/gate) owns the host port and the `reranker` alias; Sablier starts and stops this container.
+      sablier.enable: "true"
+      sablier.group: "reranker"
     volumes:
       - reranker-data:/data
     environment:
@@ -30,17 +32,18 @@ services:
     # held 8.1 GiB of RAM. Four: 1.9 GiB, rerank of 64 passages p50 35 ms (2026-11-03, RTX 4090, 32 cores).
     command: >-
       --model-id ${RERANKER_MODEL:-Alibaba-NLP/gte-multilingual-reranker-base}
-      --port 80
+      --port 45120
       --dtype float16
       --max-batch-tokens ${RERANKER_MAX_BATCH:-2048}
       --max-client-batch-size 128
       --tokenization-workers ${RERANKER_TOKENIZERS:-4}
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:80/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:45120/health || exit 1"]
       interval: 10s
       timeout: 10s
       retries: 10
       start_period: 120s
+      start_interval: 1s
     networks:
       - stack
 

@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510  # v3.3.0
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         id: app
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
@@ -87,7 +87,7 @@ jobs:
           fi
 
       - if: steps.gate.outputs.run == 'true'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
 
       - name: Toolchain for the agent
         if: steps.gate.outputs.run == 'true'
@@ -101,7 +101,7 @@ jobs:
           openai_api_key: ${{ secrets.SM_API_KEY || secrets.QWEN_API_KEY }}
           openai_base_url: ${{ vars.SM_BASE_URL || vars.QWEN_BASE_URL || 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1' }}
           openai_model: ${{ vars.SM_MODEL || vars.QWEN_MODEL || 'qwen3.8-max' }}
-          qwen_cli_version: ${{ vars.QWEN_CLI_VERSION || '0.26.6' }}
+          qwen_cli_version: ${{ vars.QWEN_CLI_VERSION || '0.29.1' }}
           prompt: |
             Follow QWEN.md strictly.
             Mode: ${{ steps.gate.outputs.mode }}

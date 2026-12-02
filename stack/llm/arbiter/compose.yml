@@ -1,0 +1,36 @@
+# e-arbiter: GPU memory arbiter for the GPU services of this stack (labels `arbiter.*`: vllm, reranker…).
+# One writer per host: this daemon leads; `docker exec e-arbiter arbiter run <name>` asks it to start a burst or an
+# exclusive tenant once its card is ready, `docker exec e-arbiter arbiter status` shows what it sees and would do.
+# NVML through the NVIDIA runtime (capability utility: it holds no GPU memory), the Docker socket to drive containers,
+# the host's /proc to map a GPU process to its container (pid: host), loopback to reach vLLM's sleep endpoints.
+services:
+  arbiter:
+    image: ${ARBITER_IMAGE:-ghcr.io/edamlabs/e-arbiter:latest}
+    container_name: e-arbiter
+    hostname: e-arbiter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    labels:
+      stack.category: "llm"
+    environment:
+      - ARBITER_MARGIN=${ARBITER_MARGIN:-512MiB}
+      - ARBITER_TICK=${ARBITER_TICK:-2}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - arbiter-state:/var/lib/e-arbiter
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [utility]
+    healthcheck:
+      test: ["CMD", "arbiter", "version"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  arbiter-state:

@@ -6,6 +6,7 @@ services:
     hostname: reranker
     restart: unless-stopped
     labels:
+      arbiter.class: "resident"
       stack.category: "llm"
       stack.port: "80"
     ports:

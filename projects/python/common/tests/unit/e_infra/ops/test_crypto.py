@@ -28,12 +28,12 @@ from e_infra.ops.crypto import (
 
 
 ##### ERROR HIERARCHY #####
-def test_error_hierarchy() -> None:
+async def test_error_hierarchy() -> None:
     assert issubclass(TokenError, CryptoError)
     assert issubclass(CryptoError, Exception)
 
 
-def test_token_failure_values() -> None:
+async def test_token_failure_values() -> None:
     assert {tf.value for tf in TokenFailure} == {
         "malformed",
         "expired",
@@ -44,7 +44,7 @@ def test_token_failure_values() -> None:
     }
 
 
-def test_engine_without_root_refuses() -> None:
+async def test_engine_without_root_refuses() -> None:
     with pytest.raises(CryptoError, match="needs a secret"):
         Crypto(CryptoKeys(secret=None))
 
@@ -106,52 +106,52 @@ async def test_needs_rehash(crypto: Crypto) -> None:
     assert crypto.needs_rehash(await cheap.hash_password("pw"))
 
 
-def test_needs_rehash_unknown_raises(crypto: Crypto) -> None:
+async def test_needs_rehash_unknown_raises(crypto: Crypto) -> None:
     with pytest.raises(CryptoError):
         crypto.needs_rehash("plaintext?")
 
 
 ##### TOKENS #####
-def test_create_token_jws_roundtrip(crypto: Crypto) -> None:
+async def test_create_token_jws_roundtrip(crypto: Crypto) -> None:
     token = crypto.create_token({"sub": "u1"}, expires_in=timedelta(minutes=5))
     claims = crypto.verify_token(token)
     assert claims["sub"] == "u1"
     assert isinstance(claims["exp"], int)
 
 
-def test_create_token_jwe_roundtrip(crypto: Crypto) -> None:
+async def test_create_token_jwe_roundtrip(crypto: Crypto) -> None:
     token = crypto.create_token({"sub": "u1"}, expires_in=timedelta(minutes=5), encrypted=True)
     assert token.count(".") == 4
     assert crypto.verify_token(token)["sub"] == "u1"
 
 
-def test_create_token_encrypted(crypto: Crypto) -> None:
+async def test_create_token_encrypted(crypto: Crypto) -> None:
     crypto = engine(enc=TokenEnc.A128GCM)
     assert crypto.verify_token(crypto.create_token({"sub": "u"}, expires_in=timedelta(60), encrypted=True))
 
 
-def test_create_token_jwe_asymmetric_roundtrip(ed_crypto: Crypto) -> None:
+async def test_create_token_jwe_asymmetric_roundtrip(ed_crypto: Crypto) -> None:
     token = ed_crypto.create_token({"sub": "u"}, expires_in=timedelta(minutes=5), encrypted=True)
     assert ed_crypto.verify_token(token)["sub"] == "u"
 
 
-def test_create_token_eddsa_roundtrip(ed_crypto: Crypto) -> None:
+async def test_create_token_eddsa_roundtrip(ed_crypto: Crypto) -> None:
     token = ed_crypto.create_token({"sub": "u1"}, expires_in=timedelta(minutes=5))
     assert ed_crypto.verify_token(token)["sub"] == "u1"
 
 
-def test_verify_token_requires_exp(crypto: Crypto) -> None:
+async def test_verify_token_requires_exp(crypto: Crypto) -> None:
     with pytest.raises(TokenError):
         crypto.verify_token(crypto.create_token({"sub": "u1"}))
 
 
-def test_verify_token_expired(crypto: Crypto) -> None:
+async def test_verify_token_expired(crypto: Crypto) -> None:
     token = crypto.create_token({"sub": "u1"}, expires_in=timedelta(seconds=-10))
     with pytest.raises(TokenError):
         crypto.verify_token(token)
 
 
-def test_verify_token_tampered(crypto: Crypto) -> None:
+async def test_verify_token_tampered(crypto: Crypto) -> None:
     token = crypto.create_token({"sub": "u1"}, expires_in=timedelta(minutes=5))
     head, payload, sig = token.split(".")
     forged = ".".join((head, payload[:-1] + ("A" if payload[-1] != "A" else "B"), sig))
@@ -159,56 +159,56 @@ def test_verify_token_tampered(crypto: Crypto) -> None:
         crypto.verify_token(forged)
 
 
-def test_verify_token_foreign_signature(crypto: Crypto) -> None:
+async def test_verify_token_foreign_signature(crypto: Crypto) -> None:
     other = engine(secret=SecretStr("a-completely-different-secret-value-here"))
     token = other.create_token({"sub": "u1"}, expires_in=timedelta(minutes=5))
     with pytest.raises(TokenError):
         crypto.verify_token(token)
 
 
-def test_verify_token_malformed(crypto: Crypto) -> None:
+async def test_verify_token_malformed(crypto: Crypto) -> None:
     with pytest.raises(TokenError):
         crypto.verify_token("not.a.token.at.all.really")
 
 
-def test_verify_token_issuer_audience(crypto: Crypto) -> None:
+async def test_verify_token_issuer_audience(crypto: Crypto) -> None:
     token = crypto.create_token({"sub": "u1", "iss": "e-core", "aud": "web"}, expires_in=timedelta(minutes=5))
     assert crypto.verify_token(token, issuer="e-core", audience="web")["iss"] == "e-core"
     with pytest.raises(TokenError):
         crypto.verify_token(token, issuer="other")
 
 
-def test_verify_token_via_public_jwks(ed_crypto: Crypto) -> None:
+async def test_verify_token_via_public_jwks(ed_crypto: Crypto) -> None:
     token = ed_crypto.create_token({"sub": "u1"}, expires_in=timedelta(minutes=5))
     listener = Crypto(CryptoKeys(secret=SECRET, alg=TokenAlg.EDDSA), jwks=ed_crypto.public_jwks())
     assert listener.verify_token(token)["sub"] == "u1"
 
 
-def test_public_jwks_symmetric_raises(crypto: Crypto) -> None:
+async def test_public_jwks_symmetric_raises(crypto: Crypto) -> None:
     with pytest.raises(CryptoError):
         crypto.public_jwks()
 
 
 ##### SIGNATURES #####
-def test_sign_hmac_default(crypto: Crypto) -> None:
+async def test_sign_hmac_default(crypto: Crypto) -> None:
     signature = crypto.sign(b"payload")
     assert len(signature) == 32
     assert crypto.verify_signature(b"payload", signature)
     assert not crypto.verify_signature(b"payloac", signature)
 
 
-def test_sign_ed25519(ed_crypto: Crypto) -> None:
+async def test_sign_ed25519(ed_crypto: Crypto) -> None:
     signature = ed_crypto.sign(b"payload")
     assert ed_crypto.verify_signature(b"payload", signature)
     assert not ed_crypto.verify_signature(b"other", signature)
 
 
-def test_sign_ecdsa() -> None:
+async def test_sign_ecdsa() -> None:
     crypto = Crypto(Crypto.generate_keys(TokenAlg.ES256))
     assert crypto.verify_signature(b"data", crypto.sign(b"data"))
 
 
-def test_sign_rsa(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_sign_rsa(monkeypatch: pytest.MonkeyPatch) -> None:
     """RSA-PSS round trip; a 2048-bit key keeps it in the fast suite CI runs (4096 is the engine's default)."""
     monkeypatch.setattr(crypto_module, "RSA_SIZE", 2048)
     crypto = Crypto(Crypto.generate_keys(TokenAlg.RS256))
@@ -218,49 +218,49 @@ def test_sign_rsa(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 ##### AEAD #####
-def test_encrypt_roundtrip(crypto: Crypto) -> None:
+async def test_encrypt_roundtrip(crypto: Crypto) -> None:
     blob = crypto.encrypt(b"secret letters")
     assert blob != b"secret letters"
     assert crypto.decrypt(blob) == b"secret letters"
 
 
-def test_encrypt_nonce_random(crypto: Crypto) -> None:
+async def test_encrypt_nonce_random(crypto: Crypto) -> None:
     assert crypto.encrypt(b"same") != crypto.encrypt(b"same")
 
 
-def test_encrypt_with_aad(crypto: Crypto) -> None:
+async def test_encrypt_with_aad(crypto: Crypto) -> None:
     blob = crypto.encrypt(b"body", aad=b"header")
     assert crypto.decrypt(blob, aad=b"header") == b"body"
     with pytest.raises(CryptoError):
         crypto.decrypt(blob, aad=b"tampered")
 
 
-def test_decrypt_tampered(crypto: Crypto) -> None:
+async def test_decrypt_tampered(crypto: Crypto) -> None:
     blob = bytearray(crypto.encrypt(b"integrity"))
     blob[-1] ^= 0xFF
     with pytest.raises(CryptoError):
         crypto.decrypt(bytes(blob))
 
 
-def test_decrypt_truncated(crypto: Crypto) -> None:
+async def test_decrypt_truncated(crypto: Crypto) -> None:
     with pytest.raises(CryptoError):
         crypto.decrypt(b"too short")
 
 
 ##### SETTINGS #####
 ##### EDGES #####
-def test_engine_without_any_key_raises() -> None:
+async def test_engine_without_any_key_raises() -> None:
     with pytest.raises(CryptoError):
         Crypto(CryptoKeys(secret=SECRET, alg=TokenAlg.EDDSA))
 
 
-def test_listener_cannot_sign(ed_crypto: Crypto) -> None:
+async def test_listener_cannot_sign(ed_crypto: Crypto) -> None:
     listener = Crypto(CryptoKeys(secret=SECRET, alg=TokenAlg.EDDSA), jwks=ed_crypto.public_jwks())
     with pytest.raises(CryptoError):
         listener.create_token({"sub": "u"}, expires_in=timedelta(minutes=5))
 
 
-def test_unsupported_pem_rejected() -> None:
+async def test_unsupported_pem_rejected() -> None:
     pem = (
         x25519.X25519PrivateKey.generate()
         .private_bytes(
@@ -274,7 +274,7 @@ def test_unsupported_pem_rejected() -> None:
         Crypto(CryptoKeys(secret=SECRET, private_key=pem))
 
 
-def test_jwe_non_json_payload_rejected(crypto: Crypto) -> None:
+async def test_jwe_non_json_payload_rejected(crypto: Crypto) -> None:
     cek = OctKey.import_key(
         HKDF(algorithm=hashes.SHA256(), length=ENC_KEY_SIZES[TokenEnc.A256GCM], info=JWE_INFO, salt=None).derive(
             SECRET.get_secret_value().encode()
@@ -292,19 +292,19 @@ async def test_verify_password_broken_hashes(crypto: Crypto) -> None:
         await crypto.verify_password("pw", "$2b$not-really-bcrypt")
 
 
-def test_needs_rehash_broken_argon2(crypto: Crypto) -> None:
+async def test_needs_rehash_broken_argon2(crypto: Crypto) -> None:
     with pytest.raises(CryptoError):
         crypto.needs_rehash("$argon2id$v=broken")
 
 
-def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """The root hands the engine CRYPTO__* read from the environment."""
     monkeypatch.setenv("CRYPTO__SECRET", "from-the-environment")
     crypto = Crypto(CryptoKeys(secret=InfraSettings().CRYPTO__SECRET))
     assert crypto.verify_token(crypto.create_token({"sub": "u"}, expires_in=timedelta(60)))["sub"] == "u"
 
 
-def test_generate_keys_symmetric_has_no_pem() -> None:
+async def test_generate_keys_symmetric_has_no_pem() -> None:
     settings = Crypto.generate_keys()
     assert settings.alg is TokenAlg.HS256
     assert settings.private_key is None
@@ -319,24 +319,24 @@ def test_generate_keys_symmetric_has_no_pem() -> None:
     ],
     ids=["plain", "folded"],
 )
-def test_identify_pinned(key: str, identifier: str, ident: str) -> None:
+async def test_identify_pinned(key: str, identifier: str, ident: str) -> None:
     """The ids every enrolled person already holds: a change here would orphan their memory."""
     assert Crypto.identify(key, identifier) == ident
 
 
-def test_identify_one_person() -> None:
+async def test_identify_one_person() -> None:
     """One person is one id however the identifier is written; a fixed-width hex digest."""
     ident = Crypto.identify("k", "ana@example.org")
     assert (ident, len(ident)) == (Crypto.identify("k", " Ana@Example.ORG "), 32)
 
 
 @pytest.mark.parametrize(("key", "identifier"), [("k", "bob@example.org"), ("other", "ana@example.org")])
-def test_identify_apart(key: str, identifier: str) -> None:
+async def test_identify_apart(key: str, identifier: str) -> None:
     """Another person, or another key, is another id."""
     assert Crypto.identify(key, identifier) != Crypto.identify("k", "ana@example.org")
 
 
-def test_token_fresh() -> None:
+async def test_token_fresh() -> None:
     """Every token is new and URL-safe."""
     first, second = Crypto.token(), Crypto.token()
     assert (first != second, len(first) >= 43, first.isascii()) == (True, True, True)

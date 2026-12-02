@@ -10,4 +10,5 @@ if TYPE_CHECKING:
 class CallerResolver(Protocol):
     """Turns an `Authorization` header into its caller: nobody without a bearer, a refusal for a key nobody holds."""
 
-    async def resolve(self, header: str) -> Caller: ...
+    async def resolve(self, header: str) -> Caller:
+        """The caller an `Authorization` header names."""

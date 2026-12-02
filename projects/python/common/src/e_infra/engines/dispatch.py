@@ -68,23 +68,32 @@ TRACE: Final[str] = "_trace"
 class DispatchTelemetry(Protocol):
     """A guarded tracer: a span around a block, writes on the current one, the trace as a carrier and resumed."""
 
+    ##### PUBLIC #####
+
     def span(
         self, name: str, role: SpanRole, attributes: Mapping[str, str | bool | int | float] = ...
-    ) -> AbstractContextManager[None]: ...
+    ) -> AbstractContextManager[None]:
+        """Opens a span of the given role, closed on exit."""
 
-    def record(self, attributes: Mapping[str, str | bool | int | float]) -> None: ...
+    def record(self, attributes: Mapping[str, str | bool | int | float]) -> None:
+        """Sets attributes on the current span."""
 
-    def event(self, name: str, attributes: Mapping[str, AttributeValue | None]) -> None: ...
+    def event(self, name: str, attributes: Mapping[str, AttributeValue | None]) -> None:
+        """Adds a named, timestamped point to the current span."""
 
-    def carrier(self) -> dict[str, str]: ...
+    def carrier(self) -> dict[str, str]:
+        """The current trace as an opaque mapping to carry across a boundary."""
 
-    def resume(self, carrier: Mapping[str, str]) -> AbstractContextManager[None]: ...
+    def resume(self, carrier: Mapping[str, str]) -> AbstractContextManager[None]:
+        """Continues the trace a carrier names, for the scope of the context."""
 
 
 class DispatchUntraced:
     """No tracer: every span an empty block, every write nowhere, no carrier."""
 
     __slots__ = ()
+
+    ##### PUBLIC #####
 
     @contextmanager
     def span(
@@ -93,17 +102,22 @@ class DispatchUntraced:
         role: SpanRole,  # noqa: ARG002
         attributes: Mapping[str, str | bool | int | float] = MappingProxyType({}),  # noqa: ARG002
     ) -> Generator[None]:
+        """Runs the scope with no span: there is nothing to keep."""
         yield
 
-    def record(self, attributes: Mapping[str, str | bool | int | float]) -> None: ...
+    def record(self, attributes: Mapping[str, str | bool | int | float]) -> None:
+        """Drops the attributes: no span holds them."""
 
-    def event(self, name: str, attributes: Mapping[str, AttributeValue | None]) -> None: ...
+    def event(self, name: str, attributes: Mapping[str, AttributeValue | None]) -> None:
+        """Drops the event: no span holds it."""
 
     def carrier(self) -> dict[str, str]:
+        """An empty carrier: there is no trace to send along."""
         return {}
 
     @contextmanager
     def resume(self, carrier: Mapping[str, str]) -> Generator[None]:  # noqa: ARG002 — no trace to resume
+        """Runs the scope as is: there is no trace to resume."""
         yield
 
 

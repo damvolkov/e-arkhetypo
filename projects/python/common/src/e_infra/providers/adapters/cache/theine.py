@@ -41,6 +41,7 @@ class TheineAdapter[T]:
         logger.info("theine closed")
 
     async def health(self) -> bool:
+        """Whether the store is open."""
         try:
             _ = self.store
         except ProviderError as error:
@@ -49,11 +50,13 @@ class TheineAdapter[T]:
         return True
 
     async def get(self, key: str) -> T | None:
+        """The value held for a key, or None on a miss."""
         value, found = self.store.get(key)
         logger.debug("theine get", key=key, hit=found)
         return value if found else None
 
     async def many(self, keys: Sequence[str]) -> dict[str, T]:
+        """The values held for the keys that hit."""
         store = self.store
         found = ((key, store.get(key)) for key in keys)
         hits = {key: value for key, (value, hit) in found if hit and value is not None}
@@ -61,10 +64,12 @@ class TheineAdapter[T]:
         return hits
 
     async def put(self, key: str, value: T) -> None:
+        """Stores a value under a key for the TTL."""
         logger.debug("theine put", key=key)
         self.store.set(key, value, self._ttl)
 
     async def put_many(self, items: Mapping[str, T]) -> None:
+        """Stores every item for the TTL."""
         store = self.store
         logger.debug("theine put many", keys=len(items))
         _ = [store.set(key, value, self._ttl) for key, value in items.items()]

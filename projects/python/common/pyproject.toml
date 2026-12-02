@@ -86,8 +86,10 @@ Issues = "https://github.com/damvolkov/e-arkhetypo/issues"
 ##### DEPS #####
 [dependency-groups]
 lint = [
+    ### the house laws: e-law runs the eager catalog (replaces the retired gates/ engine, 2026-12-02).
+    "e-law[python]>=0.5.4",
     "ruff>=0.17.6",
-    "ty>=0.0.108",
+    "ty>=0.0.110",
     "tach>=0.35.3",
     "validate-pyproject[all]>=0.27",
     "zizmor>=1.33.1",
@@ -125,7 +127,7 @@ default-groups = ["dev"]
 ### a duration, as the templates: uv resolves it to the same instant everywhere; Renovate waits the same 7 days.
 exclude-newer = "7 days"
 ### e-serde is first-party (the compose loader) and rtrafilatura ships fast; exempt both from the freshness window.
-exclude-newer-package = { "e-serde" = "2100-01-01T00:00:00Z", "rtrafilatura" = "2100-01-01T00:00:00Z" }
+exclude-newer-package = { "e-serde" = "2100-01-01T00:00:00Z", "rtrafilatura" = "2100-01-01T00:00:00Z", "e-law" = "2100-01-01T00:00:00Z", "ty" = "2100-01-01T00:00:00Z" }
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
 ##### VERSION #####
@@ -144,6 +146,1185 @@ packages = ["src/e_infra"]
 [tool.hatch.build.targets.sdist]
 include = ["src/", "tests/"]
 
+##### LAW #####
+[tool.law]
+roots = ["src", "tests"]
+catalog = ["eager"]
+
+### where a law of the eager catalog does not hold yet, and why. Pragma exceptions license an inline `# law: ignore[...]` or `# noqa`;
+### file exceptions are the structure the renewal (e-arkhetypo .ergon/plans/TODO_renewal.md) moves, each one retired as its piece lands.
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/engines/dispatch.py"
+reach = "pragma"
+reason = "A tick that failed is skipped, never the end of the clock."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/engines/health.py"
+reach = "pragma"
+reason = "A health check's failure is its verdict, never the caller's: any exception becomes the probe's down state."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/engines/telemetry.py"
+reach = "pragma"
+reason = "Anything at all is a log field's contract: the value is kept as is when a span can hold it, else as text."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/engines/telemetry.py"
+reach = "pragma"
+reason = "Telemetry never fails the service: an exporter's error is logged and dropped."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/engines/telemetry.py"
+reach = "pragma"
+reason = "Anything at all is a log field's contract; `_common_plain` writes what a span cannot hold as text."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/infra/background.py"
+reach = "pragma"
+reason = "A failed attempt is a job state and a failed tick is skipped: the engine and its clock never crash on a handler."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/events.py"
+reach = "pragma"
+reason = "an event is anything at all: the publisher knows no listener, and a listener names the type it takes."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/infra/events.py"
+reach = "pragma"
+reason = "A listener's failure is its own, never the publisher's."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/logger.py"
+reach = "pragma"
+reason = "a value a log line carries, or a serializer's fallback hands back: anything at all is the contract."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-signature"
+path = "src/e_infra/infra/proxy.py"
+reach = "pragma"
+reason = "The proxy forwards whatever attribute its target has: the return is the target's, unknowable here."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/state.py"
+reach = "pragma"
+reason = "a leaf of the graph: stores, engines, lists — anything at all is what the tree holds."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-signature"
+path = "src/e_infra/infra/state.py"
+reach = "pragma"
+reason = "## ATTRIBUTE SURFACE #####"
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/struct.py"
+reach = "pragma"
+reason = "an instance of whichever checked model or type the caller names: anything at all is the contract."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/ports/documents.py"
+reach = "pragma"
+reason = "msgspec cannot type JSON recursively: a document is a mapping of any JSON value."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-cast"
+path = "src/e_infra/providers/drivers/ner/gliner.py"
+reach = "pragma"
+reason = "ty: not-iterable — `Streamer.__aiter__` returns a coroutine in the stub, `Streamer` itself at runtime."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/providers/drivers/queue/awa.py"
+reach = "pragma"
+reason = "Every exception of the group is unwrapped and re-raised, never swallowed."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "pragma"
+reason = "PgQueuer's `Driver` hands `object`; ty cannot know that what it binds is a `Cell` (invalid-argument-type)."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-cast"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "pragma"
+reason = "pgqueuer hands query arguments as an untyped tuple; the cells are the driver's own, narrowed at the border."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "banks.literalstring-cast"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "pragma"
+reason = "the one place a statement arrives as data; the cast says only that PgQueuer's text is SQL."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "pragma"
+reason = "PgQueuer's `Driver` fixes `object` for what it binds and returns."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "pragma"
+reason = "same: the `Driver` port's own signature."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "pragma"
+reason = "A dead manager or scheduler is restarted, never a crash of the engine."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.no-cast"
+path = "tests/support/query.py"
+reach = "pragma"
+reason = "the one cast of the tests: a statement here is data, as it is where PgQueuer hands one over."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/e_infra/engines/test_telemetry.py"
+reach = "pragma"
+reason = "## A FAILING PROVIDER — a warning, never the caller's failure #####"
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/e_infra/infra/test_settings.py"
+reach = "pragma"
+reason = "The test writes a frozen field on purpose: the refusal at runtime is what it proves."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/e_infra/ports/test_provider.py"
+reach = "pragma"
+reason = "The test writes a frozen field on purpose: the refusal at runtime is what it proves."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/e_infra/providers/drivers/cache/conftest.py"
+reach = "pragma"
+reason = "The fake server compares the stored expiry cell, typed loosely by the row it fakes."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/e_infra/providers/drivers/documents/test_docling.py"
+reach = "pragma"
+reason = "The test passes a wrong-typed source on purpose: the driver's runtime refusal is what it proves."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/e_infra/providers/drivers/ner/test_gliner.py"
+reach = "pragma"
+reason = "The test feeds raw frames to a private parser: the fake stream is typed by what it fakes."
+approved = "Damien, 2026-12-02"
+
+[[tool.law.exception]]
+rule = "symbolon.protocol-home"
+path = "src/e_infra/engines/dispatch.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-single"
+path = "src/e_infra/engines/dispatch.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-surname"
+path = "src/e_infra/engines/dispatch.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-single"
+path = "src/e_infra/engines/health.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-surname"
+path = "src/e_infra/engines/health.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.agnostic-outside-ops"
+path = "src/e_infra/engines/llm.py"
+reach = "file"
+reason = "ops/ still holds module-level tools: the renewal (TODO_renewal 4, 7) turns them into suffix-named classes."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-single"
+path = "src/e_infra/engines/llm.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-surname"
+path = "src/e_infra/engines/llm.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "stratify.entity-companions"
+path = "src/e_infra/engines/release.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-single"
+path = "src/e_infra/engines/release.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-surname"
+path = "src/e_infra/engines/release.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/auth"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/background.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-config"
+path = "src/e_infra/infra/config/agent.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-config"
+path = "src/e_infra/infra/config/darts.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-config"
+path = "src/e_infra/infra/config/theme.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-config"
+path = "src/e_infra/infra/config/ui.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/events.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/events.py"
+reach = "file"
+reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/logger.py"
+reach = "file"
+reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/mcp"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/payload.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/proxy.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/query.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/state.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/state.py"
+reach = "file"
+reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.infra-root"
+path = "src/e_infra/infra/struct.py"
+reach = "file"
+reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/infra/struct.py"
+reach = "file"
+reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.ops-class"
+path = "src/e_infra/ops/crypto.py"
+reach = "file"
+reason = "ops/ still holds module-level tools: the renewal (TODO_renewal 4, 7) turns them into suffix-named classes."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.ops-class"
+path = "src/e_infra/ops/file.py"
+reach = "file"
+reason = "ops/ still holds module-level tools: the renewal (TODO_renewal 4, 7) turns them into suffix-named classes."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.ops-class"
+path = "src/e_infra/ops/image.py"
+reach = "file"
+reason = "ops/ still holds module-level tools: the renewal (TODO_renewal 4, 7) turns them into suffix-named classes."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.ops-class"
+path = "src/e_infra/ops/registry.py"
+reach = "file"
+reason = "ops/ still holds module-level tools: the renewal (TODO_renewal 4, 7) turns them into suffix-named classes."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.ops-class"
+path = "src/e_infra/ops/snap.py"
+reach = "file"
+reason = "ops/ still holds module-level tools: the renewal (TODO_renewal 4, 7) turns them into suffix-named classes."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/auth.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/blob.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/blob.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/cache.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/database.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/database.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/documents.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/ports/documents.py"
+reach = "file"
+reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/documents.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/embed.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/extract.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/http.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/language.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/llm.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/markdown.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/markdown.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/ner.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/ner.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/pages.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/pages.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/provider.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/provider.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.port-suffix"
+path = "src/e_infra/ports/provider.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/queue.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/rerank.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/shapes.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/shapes.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/store.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/telemetry.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/telemetry.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/triples.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/triples.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.ports-layer"
+path = "src/e_infra/ports/watch.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.ports-only-protocols"
+path = "src/e_infra/ports/watch.py"
+reach = "file"
+reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.layer-root"
+path = "src/e_infra/processors"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "stratify.entity-companions"
+path = "src/e_infra/processors/doc.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "stratify.entity-lines"
+path = "src/e_infra/processors/doc.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.engine-surname"
+path = "src/e_infra/processors/doc.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.processor-single"
+path = "src/e_infra/processors/doc.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/cache"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/extract"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/language"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/markdown"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/pages"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/shapes"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/telemetry"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-single"
+path = "src/e_infra/providers/adapters/telemetry/null.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/adapters/telemetry/null.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/triples"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.adapter-category"
+path = "src/e_infra/providers/adapters/watch"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/auth"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/auth/postgres.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/blob"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/blob/gcs.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/blob/gcs.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/cache"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/cache/postgres.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/cache/postgres.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/database"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/database/asyncpg.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/database/asyncpg.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/database/psqlpy.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/database/psqlpy.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/documents"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/documents/docling.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/documents/docling.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/embed"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/llm"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "stratify.entity-companions"
+path = "src/e_infra/providers/drivers/llm/openai.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/llm/openai.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/llm/openai.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/ner"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/ner/gliner.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/ner/gliner.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "lexis.twin-entity"
+path = "src/e_infra/providers/drivers/queue/awa.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/queue/awa.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/queue/awa.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "symbolon.no-object"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "file"
+reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "lexis.twin-entity"
+path = "src/e_infra/providers/drivers/queue/pgqueuer.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/rerank"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-category"
+path = "src/e_infra/providers/drivers/telemetry"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.driver-single"
+path = "src/e_infra/providers/drivers/telemetry/otel.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "natures.provider-surname"
+path = "src/e_infra/providers/drivers/telemetry/otel.py"
+reach = "file"
+reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.tests-mirror-src"
+path = "tests/unit/e_infra/providers/adapters/shapes/test_contract.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.tests-mirror-src"
+path = "tests/unit/e_infra/providers/adapters/triples/test_contract.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
+[[tool.law.exception]]
+rule = "ost.tests-mirror-src"
+path = "tests/unit/e_infra/providers/drivers/blob/test_contract.py"
+reach = "file"
+reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
+approved = "Damien, 2026-12-02"
+expires = "2027-03-31"
+
 ##### LINT #####
 [tool.ruff]
 line-length = 120
@@ -159,8 +1340,6 @@ select = [
 ignore = ["E501", "ISC001", "PLR0913"]
 
 [tool.ruff.lint.per-file-ignores]
-### the gates engine runs ast-grep: the binary resolved by path, the arguments ours.
-"gates/engine.py" = ["S603"]
 ### a test fake mirrors a vendor signature it stands in for; every other annotation rule holds in tests.
 "tests/**" = ["S101", "S106", "PLR2004", "ARG", "FBT", "ANN401"]
 ### TID251 stays on over tests/ — it is the ghost gate; only these files reach a vendor or the environment on purpose.
@@ -182,7 +1361,7 @@ ignore = ["E501", "ISC001", "PLR0913"]
 "src/e_infra/providers/**" = ["TID251"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["e_infra", "gates"]
+known-first-party = ["e_infra"]
 
 [tool.ruff.lint.flake8-type-checking]
 ### pydantic and msgspec resolve these classes' annotations at runtime: their imports must stay real.
@@ -223,7 +1402,7 @@ docstring-code-format = true
 python-version = "3.14"
 
 [tool.ty.src]
-include = ["src", "tests", "gates"]
+include = ["src", "tests"]
 
 [tool.ty.terminal]
 error-on-warning = true

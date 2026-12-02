@@ -29,10 +29,14 @@ if TYPE_CHECKING:
 
 ##### WIRE #####
 class OpenaiMessage(msgspec.Struct, frozen=True):
+    """The message of a completion choice; its content is absent when the model answers none."""
+
     content: str | None = None
 
 
 class OpenaiChoice(msgspec.Struct, frozen=True):
+    """One completion choice: its message and why generation finished."""
+
     message: OpenaiMessage
     finish_reason: str | None = None
 
@@ -59,6 +63,7 @@ class OpenaiBucket:
         self._stamp = time.monotonic()
 
     async def take(self) -> None:
+        """Waits until a request token is available, booking it at once."""
         now = time.monotonic()
         self._tokens = min(self._capacity, self._tokens + (now - self._stamp) * self._rate) - 1.0
         self._stamp = now

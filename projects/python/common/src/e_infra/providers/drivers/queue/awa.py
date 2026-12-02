@@ -53,6 +53,7 @@ class AwaRun:
     write: Callable[[Mapping[str, JSON]], Awaitable[None]]
 
     async def report(self, progress: Mapping[str, JSON]) -> None:
+        """Writes the job's progress snapshot."""
         await self.write(progress)
 
 
@@ -227,14 +228,17 @@ class AwaDriver:
                     self._client = None
 
     def register(self, kind: str, queue: str, handler: BackgroundHandler) -> None:
+        """Binds a handler to a job kind on a queue."""
         _ = self.client.task(dict, kind=kind, queue=queue)(partial(self._register_run, handler))
 
     async def start(self, slots: Mapping[str, int]) -> None:
+        """Starts the workers, one pool of the given size per queue."""
         poll = int(self._poll.total_seconds() * 1000)
         logger.debug("awa start", queues=len(slots))
         await self._common_call(lambda client: client.start(list(slots.items()), poll_interval_ms=poll))
 
     async def enqueue(self, kind: str, args: Mapping[str, JSON], *, queue: str, attempts: int) -> BackgroundJob:
+        """The job enqueued on a queue with its attempt limit."""
         ### awa takes JSON types only: a tuple (any sequence field of a struct's builtins) goes through as a list.
         plain = msgspec.json.decode(msgspec.json.encode(args))
         job = await self._common_call(
@@ -243,16 +247,19 @@ class AwaDriver:
         return self._common_job(job, None)
 
     async def job(self, job: str) -> BackgroundJob | None:
+        """The job under an id, or None when the id is unknown."""
         return await self._common_found(lambda client: client.get_job(int(job))) if job.isdecimal() else None
 
     async def jobs(
         self, *, kind: str | None = None, state: BackgroundState | None = None, limit: int = 20
     ) -> list[BackgroundJob]:
+        """The jobs matching the optional kind and state, up to a limit."""
         found = await self._common_call(lambda client: client.list_jobs(kind=kind, state=state, limit=limit))
         snapshots = await self._common_snapshots([job.id for job in found])
         return [self._common_job(job, snapshots.get(job.id)) for job in found]
 
     async def cancel(self, job: str) -> BackgroundJob | None:
+        """The job cancelled, or unchanged when already settled; None when the id is unknown."""
         ### awa answers None for a job already settled: the port answers the job, unchanged.
         cancelled = await self._common_found(lambda client: client.cancel(int(job))) if job.isdecimal() else None
         return cancelled or await self.job(job)

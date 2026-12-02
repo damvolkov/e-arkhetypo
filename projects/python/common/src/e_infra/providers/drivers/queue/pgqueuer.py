@@ -77,15 +77,15 @@ class PgqueuerBridge:
 
     ### PgQueuer's `Driver` hands `object`; ty cannot know that what it binds is a `Cell` (invalid-argument-type).
     @staticmethod
-    def _common_cells(args: tuple[object, ...]) -> Sequence[Cell]:  # ast-grep-ignore: object-annotation
+    def _common_cells(args: tuple[object, ...]) -> Sequence[Cell]:  # law: ignore[symbolon.no-object]
         """What PgQueuer binds, as the port takes it."""
-        return cast("Sequence[Cell]", args)  # ast-grep-ignore: cast
+        return cast("Sequence[Cell]", args)  # law: ignore[symbolon.no-cast]
 
     @staticmethod
     def _common_query(text: str) -> Query:
         """PgQueuer's statement text as a `Query`: its own library writes it, so it is no member of our bank."""
         ### the one place a statement arrives as data; the cast says only that PgQueuer's text is SQL.
-        literal = cast("LiteralString", text)  # ast-grep-ignore: bank-literalstring-cast
+        literal = cast("LiteralString", text)  # law: ignore[banks.literalstring-cast]
         return Query(literal, "A statement PgQueuer writes.")
 
     ############################################################
@@ -93,11 +93,13 @@ class PgqueuerBridge:
     ##### PUBLIC #####
 
     ### PgQueuer's `Driver` fixes `object` for what it binds and returns.
-    async def fetch(self, query: str, *args: object) -> list[dict[str, object]]:  # ast-grep-ignore: object-annotation
+    async def fetch(self, query: str, *args: object) -> list[dict[str, object]]:  # law: ignore[symbolon.no-object]
+        """The rows a statement returns, as dicts."""
         return [dict(row) for row in await self._on.fetch(self._common_query(query), self._common_cells(args))]
 
     ### same: the `Driver` port's own signature.
-    async def execute(self, query: str, *args: object) -> str:  # ast-grep-ignore: object-annotation
+    async def execute(self, query: str, *args: object) -> str:  # law: ignore[symbolon.no-object]
+        """Runs a statement, with its arguments bound when it has any; the status text is always empty."""
         _ = await (
             self._on.execute(self._common_query(query), self._common_cells(args))
             if args
@@ -106,22 +108,27 @@ class PgqueuerBridge:
         return ""
 
     async def notify(self, channel: str, payload: str) -> None:
+        """Sends a payload to a channel's listeners."""
         await self._on.execute(QueueQuery.NOTIFY, [channel, payload])
 
     async def add_listener(self, channel: str, callback: NotifyCallback) -> None:
+        """Subscribes a callback to a channel, remembering it for the close."""
         self._heard.append((channel, callback))
         await self._listen.listen(channel, callback)
 
     async def remove_listener(self, channel: str, callback: NotifyCallback) -> None:
+        """Unsubscribes a callback from a channel."""
         _ = (channel, callback) in self._heard and self._heard.remove((channel, callback))
         await self._listen.unlisten(channel, callback)
 
     @property
     def shutdown(self) -> asyncio.Event:
+        """The event PgQueuer waits on to stop."""
         return self._shutdown
 
     @property
     def tm(self) -> TaskManager:
+        """A fresh task manager for PgQueuer's background work."""
         return TaskManager()
 
     async def __aenter__(self) -> Self:
@@ -156,6 +163,7 @@ class PgqueuerRun:
     write: Callable[[Mapping[str, JSON]], Awaitable[None]]
 
     async def report(self, progress: Mapping[str, JSON]) -> None:
+        """Writes the job's progress snapshot."""
         await self.write(progress)
 
 
@@ -408,9 +416,11 @@ class PgqueuerDriver:
         logger.info("pgqueuer closed")
 
     def register(self, kind: str, queue: str, handler: BackgroundHandler) -> None:
+        """Binds a handler to a job kind on a queue."""
         self._handlers[kind] = (queue, handler)
 
     def schedule(self, name: str, cron: str, fire: BackgroundFire) -> None:
+        """Binds a cron-scheduled fire to a name."""
         self._schedules[name] = (cron, fire)
 
     @staticmethod
@@ -420,6 +430,7 @@ class PgqueuerDriver:
         return " ".join([*fields[1:], fields[0]]) if len(fields) == SECONDS else cron
 
     async def start(self, slots: Mapping[str, int]) -> None:
+        """Starts a supervisor per queue, and the schedule clock when schedules exist."""
         _ = self.closing
         self._supervisors |= {
             asyncio.create_task(self._start_supervise(queue, count)) for queue, count in slots.items()
@@ -427,6 +438,7 @@ class PgqueuerDriver:
         self._supervisors |= {asyncio.create_task(self._start_clock())} if self._schedules else set()
 
     async def enqueue(self, kind: str, args: Mapping[str, JSON], *, queue: str, attempts: int) -> BackgroundJob:
+        """The job enqueued on a queue with its attempt limit, recorded in the same transaction."""
         plain = json.loads(json.dumps(args))
 
         async def insert() -> int:
@@ -445,12 +457,14 @@ class PgqueuerDriver:
                 return job
 
     async def job(self, job: str) -> BackgroundJob | None:
+        """The job under an id, or None when the id is unknown."""
         row = await self._common_call(lambda: self._db.row(QueueQuery.ONE, [int(job)])) if job.isdecimal() else None
         return self._common_job(row) if row else None
 
     async def jobs(
         self, *, kind: str | None = None, state: BackgroundState | None = None, limit: int = 20
     ) -> list[BackgroundJob]:
+        """The jobs matching the optional kind and state, up to a limit."""
         rows = await self._common_call(lambda: self._db.fetch(QueueQuery.MANY, [kind, state and str(state), limit]))
         return [self._common_job(row) for row in rows]
 

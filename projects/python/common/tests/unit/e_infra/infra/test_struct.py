@@ -73,7 +73,7 @@ def construct(raw: dict[str, Any]) -> Plan:
 BIRTHS: dict[str, Callable[[dict[str, Any]], Plan]] = {"decoded": decode, "constructed": construct}
 
 
-def test_decoded_into_checked_types() -> None:
+async def test_decoded_into_checked_types() -> None:
     plan = decode({**RAW, "timeout": "PT5S"})
     assert (type(plan.name), type(plan.weights), plan.weights.size, plan.timeout) == (
         Slug,
@@ -83,12 +83,12 @@ def test_decoded_into_checked_types() -> None:
     )
 
 
-def test_constructed_in_code_is_checked_too() -> None:
+async def test_constructed_in_code_is_checked_too() -> None:
     plan = Plan(name=Slug("daily-run"), weights=Weights({"a": 1.0}), steps=(Slug("fetch"),))
     assert plan.steps == ("fetch",)
 
 
-def test_constructed_from_plain_values_holds_checked_ones() -> None:
+async def test_constructed_from_plain_values_holds_checked_ones() -> None:
     plan = construct({**RAW, "timeout": "PT5S"})
     assert plan == decode({**RAW, "timeout": "PT5S"})
     assert (type(plan.name), type(plan.weights), plan.weights.size, type(plan.steps[0])) == (Slug, Weights, 2, Slug)
@@ -106,14 +106,14 @@ def test_constructed_from_plain_values_holds_checked_ones() -> None:
     ],
 )
 @pytest.mark.parametrize("born", list(BIRTHS))
-def test_one_path_rejects_both_births(change: dict[str, Any], error: str, born: str) -> None:
+async def test_one_path_rejects_both_births(change: dict[str, Any], error: str, born: str) -> None:
     birth = BIRTHS[born]
     with pytest.raises(msgspec.ValidationError) as caught:
         birth({**RAW, **change})
     assert error in str(caught.value)
 
 
-def test_cross_field_rule_runs_once_per_birth(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_cross_field_rule_runs_once_per_birth(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     check = Plan._post_init_check
     monkeypatch.setattr(Plan, "_post_init_check", lambda self: (calls.append(self.name), check(self))[1])
@@ -123,13 +123,13 @@ def test_cross_field_rule_runs_once_per_birth(monkeypatch: pytest.MonkeyPatch) -
     assert calls == ["daily-run", "daily-run"]
 
 
-def test_trust_is_scoped_to_the_block() -> None:
+async def test_trust_is_scoped_to_the_block() -> None:
     with CheckedStruct.trusted():
         assert TRUSTED.get() is True
     assert TRUSTED.get() is False
 
 
-def test_hooks_refuse_what_is_no_checked_type() -> None:
+async def test_hooks_refuse_what_is_no_checked_type() -> None:
     class Opaque:
         pass
 
@@ -142,6 +142,6 @@ def test_hooks_refuse_what_is_no_checked_type() -> None:
         CheckedStruct.enc_hook(Opaque())
 
 
-def test_a_checked_type_encodes_as_its_builtin() -> None:
+async def test_a_checked_type_encodes_as_its_builtin() -> None:
     encoded = msgspec.json.encode(decode(RAW), enc_hook=CheckedStruct.enc_hook)
     assert msgspec.json.decode(encoded) == {**RAW, "after": None, "retries": 0, "timeout": None}

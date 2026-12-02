@@ -111,7 +111,7 @@ class DoclingDriver:
             case _:
                 self._url = str(url).rstrip("/")
 
-    ##### PRIVATE METHODS #####
+    ##### PRIVATE #####
 
     async def _convert_source(self, source: str | bytes | Path, filename: str | None) -> dict[str, JSON]:
         """The source as docling-serve takes it: a URL it fetches, or the bytes inline."""

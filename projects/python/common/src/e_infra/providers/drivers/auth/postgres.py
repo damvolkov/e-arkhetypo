@@ -92,6 +92,7 @@ class PostgresAuthDriver:
         logger.info("auth postgres closed")
 
     async def health(self) -> bool:
+        """Whether the database answers; an unhealthy one is logged and re-raised."""
         try:
             return await self._db.health()
         except ProviderError as error:
@@ -99,35 +100,42 @@ class PostgresAuthDriver:
             raise
 
     async def enroll(self, account: Account) -> Account:
+        """The account as enrolled: the stored row when the database returns one, the given account otherwise."""
         row = await self._db.row(AuthQuery.ENROLL, [account.owner, account.name, account.role.value])
         logger.debug("auth postgres enroll", owner=account.owner, role=account.role.value)
         return self._common_account(row) if row else account
 
     async def accounts(self) -> list[Account]:
+        """Every enrolled account."""
         return [self._common_account(row) for row in await self._db.fetch(AuthQuery.ACCOUNTS)]
 
     async def issue(self, grant: Grant) -> None:
+        """Stores a grant for its owner."""
         await self._db.execute(
             AuthQuery.ISSUE, [grant.digest, grant.owner, grant.kind.value, grant.created, grant.expires]
         )
         logger.debug("auth postgres issue", owner=grant.owner, kind=grant.kind.value)
 
     async def revoke(self, owner: str) -> int:
+        """The number of grants revoked for an owner."""
         revoked = len(await self._db.fetch(AuthQuery.REVOKE, [owner]))
         logger.debug("auth postgres revoke", owner=owner, revoked=revoked)
         return revoked
 
     async def segment(self, owner: str, segments: frozenset[str]) -> Account | None:
+        """The owner's account with its segments set to the given ones, or None for an unknown owner."""
         row = await self._db.row(AuthQuery.SEGMENT, [owner, sorted(segments)])
         logger.debug("auth postgres segment", owner=owner, segments=len(segments))
         return None if row is None else self._common_account(row)
 
     async def delegate(self, owner: str, *, delegate: bool) -> Account | None:
+        """The owner's account with its delegate flag set, or None for an unknown owner."""
         row = await self._db.row(AuthQuery.DELEGATE, [owner, delegate])
         logger.debug("auth postgres delegate", owner=owner, delegate=delegate)
         return None if row is None else self._common_account(row)
 
     async def holder(self, digest: str) -> tuple[Account, Grant] | None:
+        """The account and grant a digest belongs to, or None when no grant has it."""
         match await self._db.row(AuthQuery.HOLDER, [digest]):
             case None:
                 return None

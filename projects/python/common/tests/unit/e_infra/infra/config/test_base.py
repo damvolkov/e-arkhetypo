@@ -33,7 +33,7 @@ def _secret(folder: Path, env: str, value: str) -> None:
 
 
 @pytest.mark.parametrize(("env", "value"), [(None, "dev-key"), ("prod", "prod-key")], ids=["dev-default", "prod"])
-def test_base_reads_the_secrets_of_its_own_environment(
+async def test_base_reads_the_secrets_of_its_own_environment(
     cwd: Path, monkeypatch: pytest.MonkeyPatch, env: str | None, value: str
 ) -> None:
     _secret(cwd, "dev", "dev-key")
@@ -42,17 +42,17 @@ def test_base_reads_the_secrets_of_its_own_environment(
     assert ProbeSettings().PROBE_SECRET.get_secret_value() == value
 
 
-def test_base_without_a_secrets_folder_reads_none(cwd: Path) -> None:
+async def test_base_without_a_secrets_folder_reads_none(cwd: Path) -> None:
     assert (ProbeSettings().PROBE_SECRET.get_secret_value(), cwd.joinpath("secrets").exists()) == ("", False)
 
 
-def test_base_environment_beats_a_secret_file(cwd: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_base_environment_beats_a_secret_file(cwd: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _secret(cwd, "dev", "from-file")
     monkeypatch.setenv("PROBE_SECRET", "from-env")
     assert ProbeSettings().PROBE_SECRET.get_secret_value() == "from-env"
 
 
-def test_base_a_cluster_naming_its_own_secrets_dir_reads_that(cwd: Path) -> None:
+async def test_base_a_cluster_naming_its_own_secrets_dir_reads_that(cwd: Path) -> None:
     _secret(cwd, "dev", "from-env-folder")
     (cwd / "run").mkdir()
     (cwd / "run" / "probe_secret").write_text("from-own-dir")

@@ -15,5 +15,6 @@
           uv run ty check
           uv run tach check
           uv run validate-pyproject pyproject.toml
+          uv run law check
       - name: Workflow hardening scan
         run: uv run zizmor --persona=regular .github/workflows

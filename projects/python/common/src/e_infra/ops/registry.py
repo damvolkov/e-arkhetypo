@@ -32,6 +32,8 @@ if TYPE_CHECKING:
 
 ##### TYPES #####
 class Kind(StrEnum):
+    """The kinds of symbol a registry records, from package down to alias."""
+
     PACKAGE = auto()
     MODULE = auto()
     FILE = auto()

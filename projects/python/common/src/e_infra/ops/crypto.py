@@ -40,84 +40,7 @@ from e_infra.infra.errors import CryptoError, TokenError, TokenFailure
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-
-##### TYPES #####
-class TokenAlg(StrEnum):
-    HS256 = "HS256"
-    HS384 = "HS384"
-    HS512 = "HS512"
-    RS256 = "RS256"
-    RS512 = "RS512"
-    PS256 = "PS256"
-    ES256 = "ES256"
-    EDDSA = "EdDSA"
-
-
-class TokenEnc(StrEnum):
-    A128GCM = "A128GCM"
-    A256GCM = "A256GCM"
-
-
-class PasswordHasher(StrEnum):
-    ARGON2 = "argon2id"
-    BCRYPT = "bcrypt"
-
-
 BCRYPT_ROUNDS: Final = 12
-
-
-@runtime_checkable
-class CryptoConfig(Protocol):
-    """What the engine reads of its configuration: the master secret, the token algorithms, an optional PEM key, the
-    password hasher and bcrypt's cost."""
-
-    @property
-    def secret(self) -> SecretStr | None: ...
-
-    @property
-    def alg(self) -> TokenAlg: ...
-
-    @property
-    def enc(self) -> TokenEnc: ...
-
-    @property
-    def private_key(self) -> str | None: ...
-
-    @property
-    def hasher(self) -> PasswordHasher: ...
-
-    @property
-    def bcrypt_rounds(self) -> int: ...
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CryptoKeys:
-    """Key material `generate_keys` mints for a deployment: a `CryptoConfig` with the defaults for the rest."""
-
-    secret: SecretStr | None
-    alg: TokenAlg = TokenAlg.HS256
-    enc: TokenEnc = TokenEnc.A256GCM
-    private_key: str | None = None
-    hasher: PasswordHasher = PasswordHasher.ARGON2
-    bcrypt_rounds: int = BCRYPT_ROUNDS
-
-
-class TokenShape(IntEnum):
-    ### Count of "." separators: 3 parts.
-    JWS = 2
-    ### 5 parts.
-    JWE = 4
-
-
-class AlgPrefix(StrEnum):
-    RS = "RS"
-    PS = "PS"
-    ES = "ES"
-    ### EdDSA's two-letter prefix, named by the algorithm it opens.
-    EDDSA = "Ed"
-
-
-##### DEFAULTS #####
 ### Bytes of entropy for the master secret.
 SECRET_SIZE: Final = 32
 ### Hex chars of an identifier's id: 128 bits, never colliding, short enough for a log.
@@ -136,12 +59,6 @@ TOKEN_INFO: Final = b"e-core/token"
 JWE_INFO: Final = b"e-core/jwe"
 ENCRYPT_INFO: Final = b"e-core/encrypt"
 SIGN_INFO: Final = b"e-core/sign"
-### Dir mode: the key is the CEK.
-ENC_KEY_SIZES: Final[Mapping[TokenEnc, int]] = MappingProxyType({TokenEnc.A128GCM: 16, TokenEnc.A256GCM: 32})
-### Alg prefix to joserfc key_type.
-JOSE_KEY_TYPES: Final[Mapping[AlgPrefix, Literal["RSA", "EC", "OKP"]]] = MappingProxyType(
-    {AlgPrefix.RS: "RSA", AlgPrefix.PS: "RSA", AlgPrefix.ES: "EC", AlgPrefix.EDDSA: "OKP"}
-)
 MISSING_PRIVATE_KEY: Final = "asymmetric engine needs a private_key PEM to sign tokens"
 NO_VERIFY_KEY: Final = "engine needs a signing key or a public jwks set to verify"
 MISSING_ROOT: Final = "crypto engine needs a secret: set CRYPTO__SECRET or pass CryptoKeys(secret=...)"
@@ -152,6 +69,106 @@ NO_PUBLIC_JWKS: Final = "Symmetric (HS*) engines have no public set to export"
 ENCRYPT_FAILED: Final = "Decryption failed: wrong key, corrupt payload or mismatched AAD"
 REJECTED: Final = "Token rejected: {}"
 BCRYPT_TOO_LONG: Final = f"bcrypt silently truncates past {BCRYPT_MAX_INPUT} bytes; choose a shorter password or argon2"
+
+
+##### TYPES #####
+class TokenAlg(StrEnum):
+    """The JWS signing algorithms a token engine accepts: HMAC, RSA, RSA-PSS, ECDSA and EdDSA."""
+
+    HS256 = "HS256"
+    HS384 = "HS384"
+    HS512 = "HS512"
+    RS256 = "RS256"
+    RS512 = "RS512"
+    PS256 = "PS256"
+    ES256 = "ES256"
+    EDDSA = "EdDSA"
+
+
+class TokenEnc(StrEnum):
+    """The JWE content-encryption algorithms: AES-GCM at 128 and 256 bits."""
+
+    A128GCM = "A128GCM"
+    A256GCM = "A256GCM"
+
+
+class PasswordHasher(StrEnum):
+    """The password hashing schemes: argon2id or bcrypt."""
+
+    ARGON2 = "argon2id"
+    BCRYPT = "bcrypt"
+
+
+@runtime_checkable
+class CryptoConfig(Protocol):
+    """What the engine reads of its configuration: the master secret, the token algorithms, an optional PEM key, the
+    password hasher and bcrypt's cost."""
+
+    ##### PUBLIC #####
+
+    @property
+    def secret(self) -> SecretStr | None:
+        """The master secret, or None when the engine runs on a PEM key alone."""
+
+    @property
+    def alg(self) -> TokenAlg:
+        """The signing algorithm tokens are minted with."""
+
+    @property
+    def enc(self) -> TokenEnc:
+        """The content-encryption algorithm of encrypted tokens."""
+
+    @property
+    def private_key(self) -> str | None:
+        """The PEM private key of an asymmetric algorithm, or None for a symmetric one."""
+
+    @property
+    def hasher(self) -> PasswordHasher:
+        """The scheme passwords are hashed with."""
+
+    @property
+    def bcrypt_rounds(self) -> int:
+        """The bcrypt cost factor, in rounds."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CryptoKeys:
+    """Key material `generate_keys` mints for a deployment: a `CryptoConfig` with the defaults for the rest."""
+
+    secret: SecretStr | None
+    alg: TokenAlg = TokenAlg.HS256
+    enc: TokenEnc = TokenEnc.A256GCM
+    private_key: str | None = None
+    hasher: PasswordHasher = PasswordHasher.ARGON2
+    bcrypt_rounds: int = BCRYPT_ROUNDS
+
+
+class TokenShape(IntEnum):
+    """A compact token's form, by its count of dot separators: signed (JWS) or encrypted (JWE)."""
+
+    ### Count of "." separators: 3 parts.
+    JWS = 2
+    ### 5 parts.
+    JWE = 4
+
+
+class AlgPrefix(StrEnum):
+    """The leading letters of an asymmetric algorithm's name, read to tell its family."""
+
+    RS = "RS"
+    PS = "PS"
+    ES = "ES"
+    ### EdDSA's two-letter prefix, named by the algorithm it opens.
+    EDDSA = "Ed"
+
+
+##### DEFAULTS #####
+### Dir mode: the key is the CEK.
+ENC_KEY_SIZES: Final[Mapping[TokenEnc, int]] = MappingProxyType({TokenEnc.A128GCM: 16, TokenEnc.A256GCM: 32})
+### Alg prefix to joserfc key_type.
+JOSE_KEY_TYPES: Final[Mapping[AlgPrefix, Literal["RSA", "EC", "OKP"]]] = MappingProxyType(
+    {AlgPrefix.RS: "RSA", AlgPrefix.PS: "RSA", AlgPrefix.ES: "EC", AlgPrefix.EDDSA: "OKP"}
+)
 
 
 ##### ENGINE #####
@@ -304,6 +321,8 @@ class Crypto:
                 raise CryptoError(UNKNOWN_HASH)
 
     ############################################################
+
+    ##### PUBLIC #####
 
     ##### CLASSMAKERS #####
 

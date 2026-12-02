@@ -12,11 +12,14 @@ if TYPE_CHECKING:
 class StorePort(Provider, Protocol):
     """Byte-keyed store: swapping redis for sqlite edits one wiring line, zero consumer code."""
 
+    ##### PUBLIC #####
+
     async def get(self, key: str) -> bytes | None:
         """Missing key reads as None, never an exception."""
         ...
 
-    async def set(self, key: str, value: bytes) -> None: ...
+    async def set(self, key: str, value: bytes) -> None:
+        """Holds the bytes under a key, replacing any earlier value."""
 
     async def delete(self, key: str) -> None:
         """Missing key is a no-op."""

@@ -11,6 +11,8 @@ from e_infra.infra.config.base import BaseSettings
 
 ##### ENUMS #####
 class HTTPMethod(StrEnum):
+    """The HTTP verbs a route answers."""
+
     GET = "GET"
     POST = "POST"
     PUT = "PUT"

@@ -38,6 +38,10 @@ if TYPE_CHECKING:
 THROTTLE: Final[float] = 0.5
 ### settled jobs the supervisor keeps for lookup; the oldest settled one leaves first.
 KEEP: Final[int] = 1000
+type BackgroundFields = Mapping[str, JSON]
+type BackgroundReporter = Callable[[BackgroundFields], Awaitable[None]]
+type BackgroundWork = Callable[[BackgroundFields, BackgroundReporter], Awaitable[None]]
+type BackgroundFire = Callable[[], Awaitable[None]]
 
 
 ##### VALUES #####
@@ -60,9 +64,6 @@ SETTLED: Final[frozenset[BackgroundState]] = frozenset(
 )
 
 
-type BackgroundFields = Mapping[str, JSON]
-
-
 @dataclass(frozen=True, slots=True)
 class BackgroundJob:
     """One job as its engine holds it: `args` the work's kwargs, `progress` its latest snapshot, `errors` one message
@@ -80,19 +81,16 @@ class BackgroundJob:
     finished: datetime | None = None
 
 
-type BackgroundReporter = Callable[[BackgroundFields], Awaitable[None]]
-type BackgroundWork = Callable[[BackgroundFields, BackgroundReporter], Awaitable[None]]
-type BackgroundFire = Callable[[], Awaitable[None]]
-
-
 @runtime_checkable
 class BackgroundRun(Protocol):
     """A job in flight, as its engine hands it to the handler: the job, and where its progress is written."""
 
     @property
-    def job(self) -> BackgroundJob: ...
+    def job(self) -> BackgroundJob:
+        """The job as last written."""
 
-    async def report(self, progress: BackgroundFields) -> None: ...
+    async def report(self, progress: BackgroundFields) -> None:
+        """Writes the job's progress."""
 
 
 type BackgroundHandler = Callable[[BackgroundRun], Awaitable[None]]
@@ -108,6 +106,7 @@ class BackgroundTask:
     done: anyio.Event = field(default_factory=anyio.Event)
 
     async def report(self, progress: BackgroundFields) -> None:
+        """Replaces the job with itself carrying the progress."""
         self.job = dataclasses.replace(self.job, progress=progress)
 
 
@@ -204,9 +203,11 @@ class Background:
             self._group = None
 
     def register(self, kind: str, queue: str, handler: BackgroundHandler) -> None:  # noqa: ARG002 — each job names its queue
+        """Binds a handler to a job kind; the queue is the job's own, taken at enqueue."""
         self._handlers[kind] = handler
 
     def schedule(self, name: str, cron: str, fire: BackgroundFire) -> None:
+        """Binds a cron schedule to a named fire."""
         self._schedules[name] = (cron, fire)
 
     @staticmethod
@@ -215,11 +216,13 @@ class Background:
         return croniter(cron, after, second_at_beginning=True).get_next(datetime)
 
     async def start(self, slots: Mapping[str, int]) -> None:
+        """Opens a gate per queue with its slots and starts the tick of every schedule."""
         self._gates = MappingProxyType({queue: anyio.Semaphore(count) for queue, count in slots.items()})
         group = self._enqueue_group()
         _ = [group.start_soon(self._start_tick, name, cron, fire) for name, (cron, fire) in self._schedules.items()]
 
     async def enqueue(self, kind: str, args: BackgroundFields, *, queue: str, attempts: int) -> BackgroundJob:
+        """The job built, recorded and run in the background on its queue with its attempts."""
         group, handler = self._enqueue_group(), self._handlers[kind]
         job = BackgroundJob(
             id=uuid.uuid7().hex,
@@ -236,15 +239,18 @@ class Background:
         return job
 
     async def job(self, job: str) -> BackgroundJob | None:
+        """The job a run holds, or None for an unknown id."""
         return run.job if (run := self._runs.get(job)) else None
 
     async def jobs(
         self, *, kind: str | None = None, state: BackgroundState | None = None, limit: int = 20
     ) -> list[BackgroundJob]:
+        """The latest jobs, newest first, narrowed by kind and state, up to a limit."""
         held = (run.job for run in reversed(self._runs.values()))
         return list(islice((job for job in held if kind in {None, job.kind} and state in {None, job.state}), limit))
 
     async def cancel(self, job: str) -> BackgroundJob | None:
+        """The job after its run is cancelled, or None for an unknown id."""
         match self._runs.get(job):
             case None:
                 return None
@@ -265,10 +271,12 @@ class BackgroundReport:
     written: float = float("-inf")
 
     async def report(self, progress: BackgroundFields) -> None:
+        """Keeps the progress as the latest snapshot, written once the throttle has passed."""
         self.pending = progress
         _ = await self.flush() if anyio.current_time() - self.written >= self.throttle else None
 
     async def flush(self) -> None:
+        """Writes the pending snapshot to the run, if there is one."""
         match self.pending:
             case None:
                 pass

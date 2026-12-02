@@ -53,19 +53,19 @@ def _public_functions(module: str) -> list[str]:
     ]
 
 
-def test_registry_exists_and_stays_within_the_limit() -> None:
+async def test_registry_exists_and_stays_within_the_limit() -> None:
     categories = _registry()
     assert categories, f"{DOC}: the registry section holds no category row"
     assert len(categories) <= LIMIT, f"the registry lists {len(categories)} categories; the limit is {LIMIT}"
     assert len(set(categories)) == len(categories), "a category is listed twice"
 
 
-def test_every_ops_module_is_a_registered_category() -> None:
+async def test_every_ops_module_is_a_registered_category() -> None:
     outside = set(_modules()) - set(_registry())
     assert not outside, f"ops modules outside the registry: {sorted(outside)}"
 
 
 @pytest.mark.parametrize("module", _modules())
-def test_every_public_function_carries_its_category(module: str) -> None:
+async def test_every_public_function_carries_its_category(module: str) -> None:
     offenders = [name for name in _public_functions(module) if not name.startswith(f"{module}_")]
     assert not offenders, f"ops/{module}.py: functions without the category prefix: {offenders}"

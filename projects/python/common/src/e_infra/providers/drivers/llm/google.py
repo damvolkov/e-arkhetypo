@@ -107,6 +107,7 @@ class GoogleLLMDriver:
 
     @property
     def model(self) -> str:
+        """The model name requests are sent to."""
         return self._model
 
     async def __aenter__(self) -> Self:

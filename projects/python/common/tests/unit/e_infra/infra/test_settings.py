@@ -53,7 +53,7 @@ def _config(**kw: Any) -> SettingsConfigDict:
 
 
 ##### SOURCES #####
-def test_load_env_layers(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_env_layers(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROBE_PORT", "9000")
     monkeypatch.setenv("PROBE_DEBUG", "true")
     monkeypatch.setenv("PROBE_DB__PORT", "6543")
@@ -66,7 +66,7 @@ def test_load_env_layers(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_load_kwargs_beat_env(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_kwargs_beat_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROBE_PORT", "9000")
     assert ProbeSettings(PROBE_PORT=7000).PROBE_PORT == 7000
 
@@ -80,7 +80,7 @@ def test_load_kwargs_beat_env(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
     ids=["toml", "json", "yaml"],
 )
-def test_load_config_file_under_env(
+async def test_load_config_file_under_env(
     name: str, body: str, attr: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / name
@@ -91,12 +91,12 @@ def test_load_config_file_under_env(
     assert (probe.PROBE_PORT, probe.PROBE_TOKEN.get_secret_value()) == (6666, "filetok")
 
 
-def test_load_absent_file_is_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_absent_file_is_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ProbeSettings, "model_config", _config(toml_file=tmp_path / "absent.toml"))
     assert ProbeSettings().PROBE_PORT == 8000
 
 
-def test_load_corrupt_config_file_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_corrupt_config_file_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "c.toml"
     path.write_text("PROBE_PORT = = =\n")
     monkeypatch.setattr(ProbeSettings, "model_config", _config(toml_file=path))
@@ -104,56 +104,56 @@ def test_load_corrupt_config_file_raises(tmp_path: Path, monkeypatch: pytest.Mon
         ProbeSettings()
 
 
-def test_load_dotenv_layers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_dotenv_layers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / ".env").write_text("export PROBE_PORT='8123'\nPROBE_DEBUG = true\n# junk\n")
     monkeypatch.setattr(ProbeSettings, "model_config", _config(env_file=tmp_path / ".env"))
     probe = ProbeSettings()
     assert (probe.PROBE_PORT, probe.PROBE_DEBUG) == (8123, True)
 
 
-def test_env_json_decodes_a_structured_value(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_env_json_decodes_a_structured_value(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROBE_DB", '{"host": "fromjson", "port": 1}')
     assert ProbeSettings().PROBE_DB.host == "fromjson"
 
 
 ##### TYPES #####
-def test_a_credential_never_leaks(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_credential_never_leaks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROBE_TOKEN", "hunter2")
     probe = ProbeSettings()
     assert ("hunter2" not in repr(probe), probe.PROBE_TOKEN.get_secret_value()) == (True, "hunter2")
 
 
-def test_frozen_blocks_mutation() -> None:
+async def test_frozen_blocks_mutation() -> None:
     with pytest.raises(ValidationError):
         ProbeSettings().PROBE_PORT = 1  # ty: ignore[invalid-assignment]
 
 
-def test_app_env_decodes_to_typed_env(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_app_env_decodes_to_typed_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "local")
     assert InfraSettings().APP_ENV is Env.LOCAL
 
 
-def test_app_env_rejects_a_typo() -> None:
+async def test_app_env_rejects_a_typo() -> None:
     with pytest.raises(ValidationError, match="validation error"):
         InfraSettings(APP_ENV="deV")
 
 
-def test_allow_methods_decode_to_typed_verbs() -> None:
+async def test_allow_methods_decode_to_typed_verbs() -> None:
     assert ApiSettings(ALLOW_METHODS=["GET", "DELETE"]).ALLOW_METHODS == [HTTPMethod.GET, HTTPMethod.DELETE]
 
 
-def test_allow_methods_rejects_a_foreign_verb() -> None:
+async def test_allow_methods_rejects_a_foreign_verb() -> None:
     with pytest.raises(ValidationError, match="BREW"):
         ApiSettings(ALLOW_METHODS=["BREW"])
 
 
-def test_timedelta_coerced_from_iso(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_timedelta_coerced_from_iso(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HTTP_TIMEOUT", "PT12.5S")
     assert timedelta(seconds=12.5) == Settings().HTTP_TIMEOUT
 
 
 ##### THE ONE SETTINGS #####
-def test_settings_is_one_instance_of_every_cluster() -> None:
+async def test_settings_is_one_instance_of_every_cluster() -> None:
     clusters = [base for base in Settings.__bases__ if issubclass(base, BaseSettings)]
     assert (isinstance(settings, Settings), len(clusters) == len(Settings.__bases__)) == (True, True)
 
@@ -176,16 +176,16 @@ def names(model: type[BaseModel]) -> set[str]:
     return {*model.model_fields, *nested}
 
 
-def test_every_field_is_uppercase() -> None:
+async def test_every_field_is_uppercase() -> None:
     assert [name for name in Settings.model_fields if name != name.upper()] == []
 
 
-def test_no_field_lives_in_two_clusters() -> None:
+async def test_no_field_lives_in_two_clusters() -> None:
     owners = [name for base in Settings.__bases__ for name in base.__annotations__]
     assert sorted({name for name in owners if owners.count(name) > 1}) == []
 
 
-def test_environment_names_are_held() -> None:
+async def test_environment_names_are_held() -> None:
     assert sorted(names(Settings)) == json.loads(SNAPSHOT.read_text())
 
 
@@ -211,7 +211,7 @@ def below() -> list[Path]:
     ]
 
 
-def test_settings_is_read_by_the_composition_root_alone() -> None:
+async def test_settings_is_read_by_the_composition_root_alone() -> None:
     readers = {
         path.relative_to(SOURCE).as_posix()
         for path in below()
@@ -221,7 +221,7 @@ def test_settings_is_read_by_the_composition_root_alone() -> None:
     assert sorted(readers) == []
 
 
-def test_below_the_root_config_gives_only_types() -> None:
+async def test_below_the_root_config_gives_only_types() -> None:
     clusters = {
         f"{path.relative_to(SOURCE).as_posix()}:{name}"
         for path in below()

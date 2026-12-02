@@ -25,34 +25,34 @@ EAGER_E = """<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http
 """
 
 
-def test_the_reference_letter_is_reproduced_byte_for_byte() -> None:
+async def test_the_reference_letter_is_reproduced_byte_for_byte() -> None:
     assert LogoGenerator(prefix="", landscape=False).generate("e") == EAGER_E
 
 
-def test_the_default_word_carries_the_house_prefix() -> None:
+async def test_the_default_word_carries_the_house_prefix() -> None:
     assert 'aria-label="e-taxis"' in LogoGenerator().generate("taxis")
 
 
-def test_a_prefixed_word_is_not_prefixed_twice() -> None:
+async def test_a_prefixed_word_is_not_prefixed_twice() -> None:
     assert LogoGenerator().generate("e-taxis") == LogoGenerator().generate("taxis")
 
 
-def test_the_filename_is_the_wordmark_it_spells() -> None:
+async def test_the_filename_is_the_wordmark_it_spells() -> None:
     assert LogoGenerator().filename("taxis") == "e-taxis.svg"
     assert LogoGenerator(prefix="").filename("eager") == "eager.svg"
 
 
-def test_the_same_word_and_colors_emit_the_same_bytes_across_instances() -> None:
+async def test_the_same_word_and_colors_emit_the_same_bytes_across_instances() -> None:
     bare, explicit = LogoGenerator(), LogoGenerator(background="#060c15", foreground="#166b7e")
     assert bare.generate("taxis") == explicit.generate("taxis")
 
 
-def test_colors_vary_without_varying_the_geometry() -> None:
+async def test_colors_vary_without_varying_the_geometry() -> None:
     inverted = LogoGenerator(prefix="", landscape=False, background="#ffffff", foreground="#000000").generate("e")
     assert inverted.replace("#ffffff", "#060c15").replace("#000000", "#166b7e") == EAGER_E
 
 
-def test_every_letter_of_the_font_has_a_glyph() -> None:
+async def test_every_letter_of_the_font_has_a_glyph() -> None:
     assert set(GLYPHS) == set(Glyph)
 
 
@@ -68,12 +68,12 @@ def _ink(glyph: Glyph) -> tuple[int, ...]:
     )
 
 
-def test_every_glyph_paints_a_shape_no_other_glyph_paints() -> None:
+async def test_every_glyph_paints_a_shape_no_other_glyph_paints() -> None:
     inks = Counter(_ink(glyph) for glyph in Glyph if glyph is not Glyph.HYPHEN)
     assert all(count == 1 for count in inks.values())
 
 
-def test_a_word_wider_than_the_square_canvas_shrinks_as_a_whole() -> None:
+async def test_a_word_wider_than_the_square_canvas_shrinks_as_a_whole() -> None:
     rects = [
         (int(x), int(w))
         for x, w in re.findall(
@@ -84,33 +84,33 @@ def test_a_word_wider_than_the_square_canvas_shrinks_as_a_whole() -> None:
     assert rects[0][1] < 49
 
 
-def test_the_default_banner_hugs_the_word_with_a_fixed_margin() -> None:
+async def test_the_default_banner_hugs_the_word_with_a_fixed_margin() -> None:
     svg = LogoGenerator().generate("taxis")
     assert svg.startswith('<svg width="2263" height="692" viewBox="0 0 2263 692"')
     assert '<rect x="128" y="128" width="49"' in svg
 
 
-def test_a_long_word_widens_the_banner_instead_of_shrinking() -> None:
+async def test_a_long_word_widens_the_banner_instead_of_shrinking() -> None:
     assert '<rect x="128" y="128" width="49"  height="436"/>' in LogoGenerator().generate("e-templates")
 
 
-def test_letters_outside_the_square_font_are_refused() -> None:
+async def test_letters_outside_the_square_font_are_refused() -> None:
     with pytest.raises(LogoError, match="letters outside"):
         LogoGenerator().generate("tax!s")
 
 
-def test_an_empty_name_is_refused() -> None:
+async def test_an_empty_name_is_refused() -> None:
     with pytest.raises(LogoError, match="empty name"):
         LogoGenerator().generate("")
 
 
-def test_a_color_that_is_not_six_hex_digits_is_refused_up_front() -> None:
+async def test_a_color_that_is_not_six_hex_digits_is_refused_up_front() -> None:
     with pytest.raises(LogoError, match="background"):
         LogoGenerator(background="navy")
     with pytest.raises(LogoError, match="foreground"):
         LogoGenerator(foreground="navy")
 
 
-def test_save_writes_the_wordmark_creating_parents(tmp_path: Path) -> None:
+async def test_save_writes_the_wordmark_creating_parents(tmp_path: Path) -> None:
     target = tmp_path / "assets" / "e-taxis.svg"
     assert LogoGenerator().save("taxis", target).read_text() == LogoGenerator().generate("taxis")

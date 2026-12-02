@@ -31,7 +31,8 @@ class ToolContext(Protocol):
     """What a call reads of the SDK's request context: the HTTP request its transport attached, if any."""
 
     @property
-    def request(self) -> Request | None: ...
+    def request(self) -> Request | None:
+        """The HTTP request the transport attached to the call, or None."""
 
 
 class MCPServer:
@@ -112,10 +113,12 @@ class MCPServer:
 
     @property
     def registry(self) -> MCPRegistry:
+        """The registry of tools the server serves."""
         return self._registry
 
     @property
     def instructions(self) -> str:
+        """The instructions the server hands a client, empty when it has none."""
         return self._server.instructions or ""
 
     def run(self) -> AbstractAsyncContextManager[None]:
@@ -123,5 +126,6 @@ class MCPServer:
         return self._manager.run()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Serves one ASGI request through the MCP transport."""
         ### the SDK speaks Starlette's ASGI types: the mount hands the request over typed as its contract.
         await self._manager.handle_request(scope, receive, send)

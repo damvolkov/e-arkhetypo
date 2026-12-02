@@ -11,6 +11,8 @@ from e_infra.ops.crypto import BCRYPT_ROUNDS, PasswordHasher, TokenAlg, TokenEnc
 
 ##### ENUMS #####
 class Env(StrEnum):
+    """The environment the process runs in."""
+
     PROD = "prod"
     DEV = "dev"
     LOCAL = "local"

@@ -112,6 +112,8 @@ class Document:
     formulas: tuple[Formula, ...]
     warnings: tuple[str, ...] = ()
 
+    ##### PUBLIC #####
+
     @property
     def markdown(self) -> str:
         """The whole document as markdown, page after page."""

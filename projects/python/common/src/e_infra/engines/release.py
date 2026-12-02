@@ -62,6 +62,8 @@ class Manifest(msgspec.Struct, frozen=True, kw_only=True):
 
 
 class Pointer(msgspec.Struct, frozen=True, kw_only=True):
+    """Where a release lives: its version and the folder that holds it."""
+
     version: str
     folder: str
 

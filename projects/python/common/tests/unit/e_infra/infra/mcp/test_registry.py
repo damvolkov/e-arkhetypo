@@ -22,7 +22,7 @@ async def bare() -> dict[str, str]:
     return {}
 
 
-def test_registry_reads_a_tool() -> None:
+async def test_registry_reads_a_tool() -> None:
     (entry,) = MCPRegistry([ECHO.route(Access.ANONYMOUS, **NO)(echo)])
     schema = msgspec.json.decode(msgspec.json.encode(entry.arguments))
     assert (
@@ -34,7 +34,7 @@ def test_registry_reads_a_tool() -> None:
     ) == ("/mcp/tools/probe_echo", ["text"], {"type": "integer", "default": 1}, True, True)
 
 
-def test_registry_is_a_mapping_of_its_tools() -> None:
+async def test_registry_is_a_mapping_of_its_tools() -> None:
     registry = MCPRegistry([ECHO.route(Access.ANONYMOUS, **NO)(echo)])
     assert ("probe_echo" in registry, "probe_ghost" in registry, len(registry), registry["probe_echo"].tool) == (
         True,
@@ -44,7 +44,7 @@ def test_registry_is_a_mapping_of_its_tools() -> None:
     )
 
 
-def test_registry_a_list_answer_has_no_output_schema() -> None:
+async def test_registry_a_list_answer_has_no_output_schema() -> None:
     (entry,) = MCPRegistry([ECHO.route(Access.ADMIN, **NO)(wipe)])
     assert entry.answer is None
 
@@ -62,6 +62,6 @@ def test_registry_a_list_answer_has_no_output_schema() -> None:
     ],
     ids=["twice", "untooled", "method", "arguments"],
 )
-def test_registry_refuses(routes: Callable[[], list[HTTPRouteHandler]], message: str) -> None:
+async def test_registry_refuses(routes: Callable[[], list[HTTPRouteHandler]], message: str) -> None:
     with pytest.raises(MCPRegistryError, match=message):
         MCPRegistry(routes())

@@ -21,20 +21,27 @@ class NullSpan:
 
     __slots__ = ()
 
+    ##### PUBLIC #####
+
     @property
     def trace_id(self) -> str:
+        """An empty trace id: there is no trace."""
         return ""
 
     @property
     def span_id(self) -> str:
+        """An empty span id: there is no span."""
         return ""
 
     ### the port's parameter names stay, so it lines up by shape — there is simply nothing to keep.
-    def record(self, attributes: Mapping[str, AttributeValue]) -> None: ...
+    def record(self, attributes: Mapping[str, AttributeValue]) -> None:
+        """Drops the attributes: there is nothing to keep."""
 
-    def event(self, name: str, attributes: Mapping[str, AttributeValue]) -> None: ...
+    def event(self, name: str, attributes: Mapping[str, AttributeValue]) -> None:
+        """Drops the event: there is nothing to keep."""
 
-    def status(self, status: SpanStatus, description: str | None = None) -> None: ...
+    def status(self, status: SpanStatus, description: str | None = None) -> None:
+        """Drops the status: there is nothing to keep."""
 
 
 ##### ADAPTER #####
@@ -51,7 +58,10 @@ class NullAdapter:
     async def __aexit__(self, *exc: object) -> None:
         """Nothing was taken, nothing to release."""
 
+    ##### PUBLIC #####
+
     async def health(self) -> bool:
+        """Always true: nothing can fail."""
         return True
 
     @contextmanager
@@ -63,11 +73,14 @@ class NullAdapter:
         *,
         role: SpanRole | None = None,  # noqa: ARG002
     ) -> Generator[NullSpan]:
+        """Runs the scope with no span."""
         yield NullSpan()
 
     def carrier(self) -> dict[str, str]:
+        """An empty carrier: there is no trace to send along."""
         return {}
 
     @contextmanager
     def resume(self, carrier: Mapping[str, str]) -> Generator[None]:  # noqa: ARG002 — there is no trace to resume
+        """Runs the scope as is: there is no trace to resume."""
         yield

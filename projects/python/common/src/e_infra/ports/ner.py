@@ -26,11 +26,16 @@ class NERPort(Provider, Protocol):
     """Spans scored from `threshold`. `annotator` names the model that answered last time it was asked (empty before);
     `refresh` asks the model again and answers it, raising when it cannot say."""
 
-    @property
-    def annotator(self) -> str: ...
+    ##### PUBLIC #####
 
-    async def refresh(self) -> str: ...
+    @property
+    def annotator(self) -> str:
+        """The name of the model that answered last time it was asked; empty before the first."""
+
+    async def refresh(self) -> str:
+        """Asks the model again and answers its name, raising when it cannot say."""
 
     async def entities(
         self, texts: Sequence[str], *, labels: Sequence[str], threshold: float
-    ) -> list[tuple[NEREntity, ...]]: ...
+    ) -> list[tuple[NEREntity, ...]]:
+        """The entities found in each text, in order, scoring from `threshold` among the labels."""

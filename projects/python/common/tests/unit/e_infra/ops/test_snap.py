@@ -14,18 +14,18 @@ def _apps() -> dict[str, Callable[[], App[None]]]:
     return {"alpha": App[None], "beta": App[None]}
 
 
-def test_snap_cases_are_the_full_product() -> None:
+async def test_snap_cases_are_the_full_product() -> None:
     cases = GallerySnap(("alpha", "beta")).cases()
     assert len(cases) == 2 * len(DEFAULT_SIZES)
     assert all(len(case.values) == 2 for case in cases)
 
 
-def test_snap_case_ids_name_architecture_and_viewport() -> None:
+async def test_snap_case_ids_name_architecture_and_viewport() -> None:
     ids = [case.id for case in GallerySnap(("alpha", "beta"), sizes=((100, 30),)).cases()]
     assert ids == ["alpha-100x30", "beta-100x30"]
 
 
-def test_snap_shoot_builds_the_named_app_and_returns_the_verdict() -> None:
+async def test_snap_shoot_builds_the_named_app_and_returns_the_verdict() -> None:
     seen: list[tuple[App[None], tuple[int, int]]] = []
 
     def fake_compare(app: App[None], terminal_size: tuple[int, int]) -> bool:

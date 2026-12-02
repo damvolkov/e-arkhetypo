@@ -26,10 +26,16 @@ class BlobMeta(msgspec.Struct, frozen=True, kw_only=True):
 class BlobPort(Provider, Protocol):
     """`get` raises `BlobNotFoundError` for a missing key, `head` answers None; `list` walks a prefix lazily."""
 
-    async def put(self, key: str, data: bytes, *, if_generation: int | None = None) -> BlobMeta: ...
+    ##### PUBLIC #####
 
-    async def get(self, key: str) -> bytes: ...
+    async def put(self, key: str, data: bytes, *, if_generation: int | None = None) -> BlobMeta:
+        """The metadata of the object written; a lost `if_generation` race raises `BlobPreconditionError`."""
 
-    async def head(self, key: str) -> BlobMeta | None: ...
+    async def get(self, key: str) -> bytes:
+        """The bytes held under a key; a missing key raises `BlobNotFoundError`."""
 
-    def list(self, prefix: str) -> AsyncIterator[BlobMeta]: ...
+    async def head(self, key: str) -> BlobMeta | None:
+        """The metadata of the object under a key, or None when there is none."""
+
+    def list(self, prefix: str) -> AsyncIterator[BlobMeta]:
+        """The metadata of every object under a prefix, walked lazily."""

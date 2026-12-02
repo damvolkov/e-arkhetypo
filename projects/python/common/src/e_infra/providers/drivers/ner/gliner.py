@@ -106,7 +106,7 @@ class GlinerDriver:
         ### an async stream is consumed by a loop: each frame's whole lines go out, the partial one waits;
         ### wreq's stub declares `__aiter__` as a coroutine; the stream is named for what it yields at runtime.
         ### ty: not-iterable — `Streamer.__aiter__` returns a coroutine in the stub, `Streamer` itself at runtime.
-        async for frame in cast("AsyncIterator[bytes | memoryview]", stream):  # ast-grep-ignore: cast
+        async for frame in cast("AsyncIterator[bytes | memoryview]", stream):  # law: ignore[symbolon.no-cast]
             match frame:
                 case memoryview() | bytes():
                     *lines, rest = (rest + bytes(frame)).split(NEWLINE)
@@ -156,6 +156,7 @@ class GlinerDriver:
 
     @property
     def annotator(self) -> str:
+        """The name that stamps the annotations this driver produces."""
         return self._annotator
 
     async def __aenter__(self) -> Self:

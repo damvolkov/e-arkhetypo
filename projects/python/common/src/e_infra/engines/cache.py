@@ -47,9 +47,11 @@ class CacheEngine[T]:
     ##### PUBLIC #####
 
     async def get(self, key: str) -> T | None:
+        """The cached value for a key, or None on a miss in both tiers."""
         return (await self.many([key])).get(key)
 
     async def many(self, keys: Sequence[str]) -> dict[str, T]:
+        """The cached values found for the keys: the fast tier first, the durable one for what it missed."""
         fast = await self._fast.many(keys)
         missed = [key for key in keys if key not in fast]
         logger.debug("cache read", namespace=self._namespace, keys=len(keys), fast=len(fast), missed=len(missed))
@@ -58,8 +60,10 @@ class CacheEngine[T]:
         return {**fast, **durable}
 
     async def put(self, key: str, value: T) -> None:
+        """Stores one value under a key in both tiers."""
         await self.put_many({key: value})
 
     async def put_many(self, items: Mapping[str, T]) -> None:
+        """Stores every item in the fast tier and the durable one."""
         await self._fast.put_many(items)
         _ = items and await self._put_durable(items)

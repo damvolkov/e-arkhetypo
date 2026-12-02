@@ -47,33 +47,33 @@ def gates_declared() -> dict[str, tuple[str, str]]:
     }
 
 
-def test_every_gate_used_by_workflows_is_documented() -> None:
+async def test_every_gate_used_by_workflows_is_documented() -> None:
     missing = gates_used() - gates_declared().keys()
     assert not missing, f"undocumented CI gates in workflows: {sorted(missing)} (add them to {MANIFEST.name})"
 
 
-def test_every_documented_gate_is_used() -> None:
+async def test_every_documented_gate_is_used() -> None:
     unused = gates_declared().keys() - gates_used()
     assert not unused, f"dead gate entries in {MANIFEST.name}: {sorted(unused)}"
 
 
-def test_every_gate_ships_inert() -> None:
+async def test_every_gate_ships_inert() -> None:
     live = {name: default for name, (default, _) in gates_declared().items() if default != "false"}
     assert not live, f"gates must default to inert (false) in {MANIFEST.name}: {live}"
 
 
-def test_every_gate_documents_its_effect() -> None:
+async def test_every_gate_documents_its_effect() -> None:
     undocumented = [name for name, (_, doc) in gates_declared().items() if not doc]
     assert not undocumented, f"gates without an inline description: {undocumented}"
 
 
-def test_workflows_are_valid_yaml() -> None:
+async def test_workflows_are_valid_yaml() -> None:
     for file in WORKFLOWS.glob("*.yml"):
         ### A malformed assembly must die here, not on a runner.
         eserde.load(file, format=eserde.Format.YAML)
 
 
-def test_declared_features_keep_their_gates_true_to_name() -> None:
+async def test_declared_features_keep_their_gates_true_to_name() -> None:
     """A feature the repo enabled must document its gate and use it — or declare none."""
     if not MAPFILE.is_file():
         return

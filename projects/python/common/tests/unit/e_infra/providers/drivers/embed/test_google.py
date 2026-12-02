@@ -65,7 +65,7 @@ async def test_embed_google_nothing_is_no_call(models: FakeModels) -> None:
     assert models.asked == []
 
 
-def test_embed_google_tokens_are_the_four_characters_rule() -> None:
+async def test_embed_google_tokens_are_the_four_characters_rule() -> None:
     assert [GoogleEmbedDriver(**settings()).tokens(text) for text in ("", "abcd", "abcde")] == [0, 1, 2]
 
 

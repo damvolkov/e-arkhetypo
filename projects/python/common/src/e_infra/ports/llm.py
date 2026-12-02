@@ -16,6 +16,8 @@ class LLMPort(Provider, Protocol):
     contract `ModelError`."""
 
     @property
-    def model(self) -> str: ...
+    def model(self) -> str:
+        """The name of the model that answers."""
 
-    async def structured(self, system: str, prompt: str, schema: Mapping[str, JSON]) -> JSON: ...
+    async def structured(self, system: str, prompt: str, schema: Mapping[str, JSON]) -> JSON:
+        """The object the model decodes to, valid against the schema."""

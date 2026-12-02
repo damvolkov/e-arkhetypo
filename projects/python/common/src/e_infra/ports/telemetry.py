@@ -66,11 +66,15 @@ class SpanStatus(StrEnum):
 class SpanPort(Protocol):
     """An open span: its W3C hex ids, and what may still be written on it before it ends."""
 
-    @property
-    def trace_id(self) -> str: ...
+    ##### PUBLIC #####
 
     @property
-    def span_id(self) -> str: ...
+    def trace_id(self) -> str:
+        """The trace id, in W3C hex."""
+
+    @property
+    def span_id(self) -> str:
+        """The span id, in W3C hex."""
 
     def record(self, attributes: Mapping[str, AttributeValue]) -> None:
         """Set attributes known only once the work ran — its output, its outcome."""
@@ -92,6 +96,8 @@ class TelemetryPort(Provider, Protocol):
     the provider's convention. `carrier` is the current trace as an opaque mapping to send along; `resume` runs a
     block as the child of a carrier's trace."""
 
+    ##### PUBLIC #####
+
     def span(
         self,
         name: str,
@@ -99,8 +105,11 @@ class TelemetryPort(Provider, Protocol):
         kind: SpanKind = SpanKind.INTERNAL,
         *,
         role: SpanRole | None = None,
-    ) -> AbstractContextManager[SpanPort]: ...
+    ) -> AbstractContextManager[SpanPort]:
+        """A span around the block: a raise inside is recorded on it, then propagates."""
 
-    def carrier(self) -> dict[str, str]: ...
+    def carrier(self) -> dict[str, str]:
+        """The current trace as an opaque mapping to send along."""
 
-    def resume(self, carrier: Mapping[str, str]) -> AbstractContextManager[None]: ...
+    def resume(self, carrier: Mapping[str, str]) -> AbstractContextManager[None]:
+        """Runs a block as the child of the trace a carrier holds."""

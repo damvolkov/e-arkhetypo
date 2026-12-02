@@ -30,6 +30,15 @@ from e_infra.infra.payload import JSON
 if TYPE_CHECKING:
     from pathlib import Path
 
+COMPOSE_FILE: Final = "compose.yml"
+HOST: Final[re.Pattern[str]] = re.compile(r"://([a-z][a-z0-9._-]*)(?=[/:]|$)", re.MULTILINE)
+NON_SERVICE: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "host.docker.internal"})
+PORT_FIELDS: Final[frozenset[str]] = frozenset({"name", "port", "host"})
+RESOURCES: Final[tuple[str, ...]] = ("volumes", "networks", "configs", "secrets")
+UNION_LISTS: Final[frozenset[str]] = frozenset(
+    {"ports", "expose", "dns", "dns_search", "extra_hosts", "devices", "group_add", "volumes"}
+)
+
 ##### TYPES #####
 
 
@@ -97,15 +106,6 @@ class MergedCompose(Struct, frozen=True, kw_only=True):
 
 
 ##### RULES #####
-
-COMPOSE_FILE: Final = "compose.yml"
-HOST: Final[re.Pattern[str]] = re.compile(r"://([a-z][a-z0-9._-]*)(?=[/:]|$)", re.MULTILINE)
-NON_SERVICE: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "host.docker.internal"})
-PORT_FIELDS: Final[frozenset[str]] = frozenset({"name", "port", "host"})
-RESOURCES: Final[tuple[str, ...]] = ("volumes", "networks", "configs", "secrets")
-UNION_LISTS: Final[frozenset[str]] = frozenset(
-    {"ports", "expose", "dns", "dns_search", "extra_hosts", "devices", "group_add", "volumes"}
-)
 
 
 class StackCompose:

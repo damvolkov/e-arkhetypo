@@ -706,7 +706,7 @@ requires-dist = [
     { name = "asgi-correlation-id", specifier = ">=5.0.1" },
     { name = "bcrypt", specifier = ">=5.0.0" },
     { name = "beartype", specifier = ">=0.22.9" },
-    { name = "croniter", specifier = ">=6.2.4" },
+    { name = "croniter", specifier = ">=7.0.0" },
     { name = "cryptography", specifier = ">=50.0.1" },
     { name = "cyclopts", specifier = ">=4.25.3" },
     { name = "e-serde", specifier = ">=0.6.1" },

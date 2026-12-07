@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [options]
@@ -846,7 +846,7 @@ requires-dist = [
     { name = "awa-pg", specifier = ">=0.6.18" },
     { name = "bcrypt", specifier = ">=5.0.0" },
     { name = "beartype", specifier = ">=0.22.9" },
-    { name = "croniter", specifier = ">=6.2.4" },
+    { name = "croniter", specifier = ">=7.0.0" },
     { name = "cryptography", specifier = ">=50.0.1" },
     { name = "e-serde", specifier = ">=0.6.1" },
     { name = "gcloud-aio-storage", specifier = ">=9" },

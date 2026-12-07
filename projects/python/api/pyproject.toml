@@ -71,7 +71,7 @@ Issues = "https://github.com/damvolkov/e-arkhetypo/issues"
 [dependency-groups]
 lint = [
     "ruff>=0.17.6",
-    "ty>=0.0.108",
+    "ty>=0.0.114",
     "tach>=0.35.3",
     "validate-pyproject[all]>=0.27",
     "zizmor>=1.33.1",
@@ -84,7 +84,7 @@ test = [
     "pytest-randomly>=5.1.0",
     "pytest-timeout>=2.4",
     "pytest-stress>=1.0.1",
-    "fakeredis>=2.40.0",
+    "fakeredis>=2.41.0",
     ### the MCP door's tests drive the SDK's own client over an ASGI transport, in process.
     "httpx2>=2.16.2",
     ### no [serde] extra: it pins e-serde<0.6 and the main dependency (ops/registry) needs >=0.6.1, which the plugin loads through.
@@ -92,14 +92,14 @@ test = [
 ]
 docs = [
     "mkdocstrings[python]>=1.0.8",
-    "zensical>=0.1.3",
+    "zensical>=0.1.4",
 ]
 dev = [
     "ast-grep-cli>=0.51.3",
     { include-group = "lint" },
     { include-group = "test" },
     { include-group = "docs" },
-    "prek>=0.5.11",
+    "prek>=0.5.12",
     ### structural rewrite of projects/python/common at materialization time (scripts/materialize.py); parses real 3.14 syntax.
     "libcst>=1.9",
 ]

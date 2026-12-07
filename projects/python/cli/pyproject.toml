@@ -75,7 +75,7 @@ Issues = "https://github.com/damvolkov/e-arkhetypo/issues"
 [dependency-groups]
 lint = [
     "ruff>=0.17.6",
-    "ty>=0.0.108",
+    "ty>=0.0.114",
     "tach>=0.35.3",
     "validate-pyproject[all]>=0.27",
     "zizmor>=1.33.1",
@@ -87,7 +87,7 @@ test = [
     "pytest-xdist[psutil]>=3.8",
     "pytest-randomly>=5.1.0",
     "pytest-timeout>=2.4",
-    "fakeredis>=2.40.0",
+    "fakeredis>=2.41.0",
     ### no [serde] extra: it pins e-serde<0.6 and the materialized ops/registry needs >=0.6.1, which the plugin loads through.
     "pytest-resources>=0.3.3",
 ]
@@ -95,7 +95,7 @@ dev = [
     "ast-grep-cli>=0.51.3",
     { include-group = "lint" },
     { include-group = "test" },
-    "prek>=0.5.11",
+    "prek>=0.5.12",
     ### structural rewrite of projects/python/common at materialization time (scripts/materialize.py); parses real 3.14 syntax.
     "libcst>=1.9",
 ]

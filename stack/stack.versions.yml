@@ -1,5 +1,5 @@
 schema: 1
-resolved: "2026-11-30"
+resolved: "2026-12-07"
 images:
 - ref: "agentmemory:latest"
   service: "agentmemory"
@@ -16,17 +16,7 @@ images:
   category: "watch"
   registry: "ghcr.io"
   tag: "latest"
-  digest: "sha256:778cd65fd2380dd34bdb25770d3bd65ae62c805e26a3d6233a7ff18517c6c6f1"
-  floating: true
-  vanished: false
-  build: false
-  parked: false
-- ref: "quay.io/docling-project/docling-serve:latest"
-  service: "docling"
-  category: "rag"
-  registry: "quay.io"
-  tag: "latest"
-  digest: "sha256:4931be2f0a9d258abe24c510eb026f5ca07b5dab4f410458bd05c258e7f621d5"
+  digest: "sha256:74fa045a4c335763e1c0a5f5b909d27afbd3ecf04f71eb80ff6f72b7efda40a8"
   floating: true
   vanished: false
   build: false
@@ -56,7 +46,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "server-cuda"
-  digest: "sha256:266c27c0cb21c03bd2171d3d7ff5af7310131748b1b0c5502be3ac2f1cab388f"
+  digest: "sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3"
   floating: true
   vanished: false
   build: false
@@ -76,7 +66,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "cpu-latest"
-  digest: "sha256:f0a4bb206b9d4877746b5b9f638e138fe683eeb9787c14d541a12c993b562d86"
+  digest: "sha256:83cf30c2b32dcea10a2f09f51ee6728c10b7d25195cbe4927b8baa3d50c32024"
   floating: true
   vanished: false
   build: false
@@ -110,6 +100,16 @@ images:
   floating: true
   vanished: false
   build: false
+  parked: false
+- ref: "sablierapp/sablier:1.22.1"
+  service: "gate"
+  category: "llm"
+  registry: "build"
+  tag: "1.22.1"
+  digest: null
+  floating: true
+  vanished: false
+  build: true
   parked: false
 - ref: "fsouza/fake-gcs-server:latest"
   service: "gcs"
@@ -196,7 +196,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "server-cuda"
-  digest: "sha256:266c27c0cb21c03bd2171d3d7ff5af7310131748b1b0c5502be3ac2f1cab388f"
+  digest: "sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3"
   floating: true
   vanished: false
   build: false
@@ -206,7 +206,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "server-cuda"
-  digest: "sha256:266c27c0cb21c03bd2171d3d7ff5af7310131748b1b0c5502be3ac2f1cab388f"
+  digest: "sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3"
   floating: true
   vanished: false
   build: false
@@ -326,7 +326,7 @@ images:
   category: "vdb"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:d277592721d2e3b73f9b797b53cf05e6a5bb2134f6d13fdbda4ca51782afbcac"
+  digest: "sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649"
   floating: true
   vanished: false
   build: false
@@ -336,7 +336,7 @@ images:
   category: "cdb"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed"
+  digest: "sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96"
   floating: true
   vanished: false
   build: false
@@ -356,7 +356,7 @@ images:
   category: "rag"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23"
+  digest: "sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581"
   floating: true
   vanished: false
   build: false
@@ -366,7 +366,7 @@ images:
   category: "media"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:62e8eca8b852ce39a93671431d7a43927dbc011935def6bf722e7ed706916f8c"
+  digest: "sha256:483041e1d3ea54f8a9e3a65362f7a9ba2f01a9a2239a63b8ec97befba0910916"
   floating: true
   vanished: false
   build: false
@@ -406,7 +406,7 @@ images:
   category: "speech"
   registry: "ghcr.io"
   tag: "latest"
-  digest: "sha256:5b0c1bb9190ff339c311e04014604726e8b70c3228e1f3ca5ae3b3d20d396495"
+  digest: "sha256:eb3a9e0e2ee32abecc73b00afe8f8d45d57de28b4853e541290f14344755c0ce"
   floating: true
   vanished: false
   build: false
@@ -416,7 +416,7 @@ images:
   category: "rag"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:4077e9d85ea13e3d2a29b63add60b109ccced191bebfc169d422dd50fca44c41"
+  digest: "sha256:89e750300954ce53f257dff8d0ddb04883bd9e19d4cdc7f7649f336b8d37927f"
   floating: true
   vanished: false
   build: false

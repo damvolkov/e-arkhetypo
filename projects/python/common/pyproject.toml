@@ -87,7 +87,7 @@ Issues = "https://github.com/damvolkov/e-arkhetypo/issues"
 [dependency-groups]
 lint = [
     ### the house laws: e-law runs the eager catalog (replaces the retired gates/ engine, 2026-12-02).
-    "e-law[python]>=0.5.6",
+    "e-law[python]>=0.7.0",
     "ruff>=0.17.6",
     "ty>=0.0.110",
     "tach>=0.35.3",

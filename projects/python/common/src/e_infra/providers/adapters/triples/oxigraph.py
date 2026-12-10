@@ -107,8 +107,8 @@ class OxigraphTriplesAdapter:
         logger.info("oxigraph closed")
 
     async def health(self) -> bool:
-        """The store answers an empty ask."""
-        await self.ask("ASK { }")
+        """The store is open: in process, an open store answers; a closed one raises `TriplesError`."""
+        _ = self.store
         return True
 
     async def load(self, graph: str, data: bytes, serialization: Serialization) -> int:

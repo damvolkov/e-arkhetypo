@@ -884,7 +884,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "ast-grep-cli", specifier = ">=0.51.3" },
-    { name = "e-law", extras = ["python"], specifier = ">=0.5.6" },
+    { name = "e-law", extras = ["python"], specifier = ">=0.7.0" },
     { name = "fakeredis", specifier = ">=2.40.0" },
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
@@ -909,7 +909,7 @@ docs = [
     { name = "zensical", specifier = ">=0.1.3" },
 ]
 lint = [
-    { name = "e-law", extras = ["python"], specifier = ">=0.5.6" },
+    { name = "e-law", extras = ["python"], specifier = ">=0.7.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "tach", specifier = ">=0.35.3" },
     { name = "ty", specifier = ">=0.0.110" },
@@ -931,12 +931,15 @@ test = [
 
 [[package]]
 name = "e-law"
-version = "0.5.6"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ae/3c/77c375ebf501eff39cb878964317265be273441f80a974940865153de366/e_law-0.5.6.tar.gz", hash = "sha256:c3b2fd3383d82950b8c5ee351446f6c1e39a7981942f9744970547b922520f8e", size = 520109, upload-time = "2026-12-02T12:33:36.391Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8d/d2/cab3fe0dd5540330b06dec48c16ea7f133d85163fae2f3dd640a0b2a35d1/e_law-0.7.0.tar.gz", hash = "sha256:a97374f8357560741a356e888e312ecf8594f479fc3d6ad2acddc1747f1b287a", size = 537571, upload-time = "2026-12-10T09:17:26.042Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f9/c6/6abe92328cf6b37b416c43460295cff3cc2c3f5d0d0535d7ba534b4d4e84/e_law-0.5.6-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:d7d7b66270d2203f826c745db0516e62e2d2109378186643db127b0d1dd8178f", size = 4320560, upload-time = "2026-12-02T12:33:33.571Z" },
-    { url = "https://files.pythonhosted.org/packages/52/52/19ca7a4ef040b45d55e87175b38cfce9cdea9c1d16723621d654f13e1bd7/e_law-0.5.6-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:2fc134948046a4d1aef8c9bd633f8ccd7897a9e5a2320cd4493f28a884c77d66", size = 4733865, upload-time = "2026-12-02T12:33:35.137Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/f5/05741b1edaeaf1696d8103923b1d180476651a5f4c77f474a88697a6ad20/e_law-0.7.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:c8f065a1dbe9778f72906db3a9098733d66a08aa4b0ba5b97949e8e1214ee87e", size = 4644412, upload-time = "2026-12-10T09:17:17.458Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/e7/ffbb44e198eee53788acff86bb166fafbea5905bfb2180c951b7fa12357a/e_law-0.7.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:f5fb66ef2c7bbb961df1e042f97c6f460375c48fdf9aee2620a9a06577c251ec", size = 4160754, upload-time = "2026-12-10T09:17:19.389Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/a8/6c9b0a8089b34681531f0f12380f8a8238fe2bf40be7938a59c2afdde974/e_law-0.7.0-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:ec4aed39513e58e2b50f05ce6b7031cf90d3194afc7799e216effdf50ee99645", size = 4421772, upload-time = "2026-12-10T09:17:20.818Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/ef/4d0cafeeca5a6ec638108ebd17fd6794a555a52f7e339b1e962e0bd47e7c/e_law-0.7.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:a906ee37c1735273ca8c0239322335c84de0b7abd16f6dd6ba4018befe402acf", size = 4840272, upload-time = "2026-12-10T09:17:22.623Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/46/93701c769a797f1c4019b9586da0c7f7d57fac0a55569e4102e786a7322e/e_law-0.7.0-py3-none-win_amd64.whl", hash = "sha256:310face546ceec3cc41b70c26eee9afe9d1afbd5d934fbf286c4b1c7b28e23eb", size = 4694116, upload-time = "2026-12-10T09:17:24.24Z" },
 ]
 
 [package.optional-dependencies]

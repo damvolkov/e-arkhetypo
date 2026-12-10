@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [options]
@@ -325,13 +325,13 @@ wheels = [
 
 [[package]]
 name = "awa-pg"
-version = "0.6.18"
+version = "0.6.19"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ba/80/4ab94ae42902d3ca513f36f3fcf39d96d6c5d5a759413463f2e2420cae28/awa_pg-0.6.18-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:e3a57a46f54c54d3c07cdc875f66467115851cf29371c001122350099d5d3433", size = 13164662, upload-time = "2026-11-18T04:00:47.754Z" },
-    { url = "https://files.pythonhosted.org/packages/05/e3/84b9cb5320c24371ee0752d6d3195f84e6acfd72795661be4015cf1aee6c/awa_pg-0.6.18-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:b26725bc658feb5d0ddf1a625759513d06acb3a91fc5d1abc4e86798393401d0", size = 12773526, upload-time = "2026-11-18T04:00:50.717Z" },
-    { url = "https://files.pythonhosted.org/packages/b2/16/e466b6d7aefff5ff971e9d7c03187b3258529a321f764dc352594232fbd9/awa_pg-0.6.18-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:aebf673c0fc2581525de9596c6f560ed8cb2f255e9ee08528ad00e6f741a1569", size = 14563631, upload-time = "2026-11-18T04:00:52.988Z" },
-    { url = "https://files.pythonhosted.org/packages/d0/6a/526f012d2cd1eedeb87d9eea8a926d0dc1799f4129b1204c938aab07bee1/awa_pg-0.6.18-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:77c6ec26e6b43b128bdd0811d6b65501a53ed8aa03077735b8d408423831c99d", size = 13916746, upload-time = "2026-11-18T04:00:55.166Z" },
+    { url = "https://files.pythonhosted.org/packages/01/55/1720d32955599f1507f867424c75c3ffb93885a786e064449af7c7110a3c/awa_pg-0.6.19-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c0879abcea1f2f62188b942ce9c9b23a105fcd1e2c5469c93e9854cb94875c69", size = 13990144, upload-time = "2026-11-26T13:45:09.289Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/de/d8e8345342d0947fa1e65f362d93bc0a73565324cf350434343e96214a6d/awa_pg-0.6.19-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:8ac3e9d13e956f4d2103165262b3c0ce851f6521fe31e58e11c3e48523838603", size = 13517328, upload-time = "2026-11-26T13:45:11.775Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/dd/ae22e6896e39ab24b49a1df927b4de7cf9a1c6276489222290cef28e8328/awa_pg-0.6.19-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:00c6fb073a6711e9c729bf49088e8fda0d18b9f113295bd3607563e266614a71", size = 15335740, upload-time = "2026-11-26T13:45:14.201Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/ac/6a1b309b8ff84ce61fd3d695eee90c685434dd6bb928f4f15da44f610da4/awa_pg-0.6.19-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:5f6dac5b740bff8770eafd0f39804d23634eb7111d01d1b53e6b5c42f5afae98", size = 14771994, upload-time = "2026-11-26T13:45:16.872Z" },
 ]
 
 [[package]]
@@ -843,7 +843,7 @@ requires-dist = [
     { name = "anyio", specifier = ">=4.15.1" },
     { name = "anytomd", extras = ["full"], specifier = ">=1.3.1.post2,<1.4" },
     { name = "argon2-cffi", specifier = ">=25.1.0" },
-    { name = "awa-pg", specifier = ">=0.6.18" },
+    { name = "awa-pg", specifier = ">=0.6.19" },
     { name = "bcrypt", specifier = ">=5.0.0" },
     { name = "beartype", specifier = ">=0.22.9" },
     { name = "croniter", specifier = ">=6.2.4" },

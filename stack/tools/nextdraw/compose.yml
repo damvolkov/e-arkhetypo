@@ -1,0 +1,49 @@
+# stack/tools/nextdraw — Next AI Draw.io (Apache-2.0): a chat beside a draw.io canvas; the model draws and edits the
+# diagram by prompt. draw.io is bundled in the image and served from /drawio, same origin: nothing loads from outside.
+#
+# LLM: by default the stack's slot (llm/vllm, alias `llm`), provider `custom`, model demian-model; any
+# Anthropic-compatible endpoint (Alibaba Model Studio's Qwen) through NEXTDRAW_PROVIDER=anthropic — see .env.example.
+#
+#   cp .env.example .env
+#   docker compose up -d --wait            # http://127.0.0.1:45860
+name: nextdraw
+
+services:
+
+  nextdraw:
+    image: ghcr.io/dayuanjiang/next-ai-draw-io:latest
+    container_name: nextdraw
+    hostname: nextdraw
+    restart: unless-stopped
+    networks:
+      - stack
+    ports:
+      - "127.0.0.1:${NEXTDRAW_PORT:-45860}:3000"
+    labels:
+      stack.category: "tools"
+      stack.port: "45860"
+    environment:
+      AI_PROVIDER: ${NEXTDRAW_PROVIDER:-custom}
+      AI_MODEL: ${NEXTDRAW_MODEL:-demian-model}
+      CUSTOM_BASE_URL: ${LLM_BASE_URL:-http://llm:45100/v1}
+      CUSTOM_API_KEY: ${LLM_API_KEY:-local-dev}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MAX_OUTPUT_TOKENS: ${NEXTDRAW_MAX_OUTPUT_TOKENS:-32000}
+      ADMIN_PASSWORD: ${NEXTDRAW_ADMIN_PASSWORD:-}
+    volumes:
+      - nextdraw-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  nextdraw-data:
+    name: nextdraw-data
+
+networks:
+  stack:
+    name: stack

@@ -78,7 +78,7 @@ Infra y aplicaciones:
 | `agent` | harnesses de agentes como servicio | hermes |
 | `front` | UIs y dashboards | openwebui |
 | `media` | WebRTC / tiempo real | livekit, sip |
-| `tools` | cajas de documentos/imagen con UI+API+MCP; vault-ingest (script y units, sin compose) | stirling, jsoncrack, organon, vault-ingest |
+| `tools` | cajas de documentos/imagen/diagramas con UI+API+MCP; vault-ingest (script y units, sin compose) | stirling, jsoncrack, nextdraw, organon, vault-ingest |
 
 Capacidades de los providers ↔ categoría del stack:
 
@@ -135,6 +135,7 @@ Puerto = default en host (`:container`). GPU = necesita `nvidia` runtime.
 | front/openwebui | open-webui/open-webui:latest | 8080 | | `static/` |
 | media/livekit | livekit/livekit-server:latest | 7880 | | `livekit.yaml` |
 | tools/stirling | docker.stirlingpdf.com/stirlingtools/stirling-pdf:latest-fat | 8080 | | motor de IA embebido (arranca sólo con `AIENGINE_ENABLED`); MCP en `/mcp`; con pgvector usa `rdb/postgres` + `llm/embed` + slot LLM |
+| tools/nextdraw | ghcr.io/dayuanjiang/next-ai-draw-io:latest | 45860 (loopback) | | diagramas draw.io por prompt (chat + lienzo, versiones, deshacer); draw.io embebido, nada sale del host; usa el slot LLM (`demian-model`, tool calling); `nextdraw.service` |
 | media/sip | livekit/sip:latest | 5060 | | red `host` |
 | watch/otel-collector | otel/opentelemetry-collector-contrib:latest | 4317 / 4318 / 8889 | | `otel-collector-config.yaml` |
 | watch/jaeger | jaegertracing/all-in-one:latest | 16686 | | |
@@ -152,7 +153,7 @@ redis:6379        postgres:5432     qdrant:6333      minio:9000      gcs:4443   
 llm:8000/v1          clef:8081  jev:45160  llamacpp:8080  llama:8082  ikllama:8083  ellm:80      embed:45110/v1  reranker:45120  gliner:5800
 kokoro:8880/v1    fwhisper:8000     evoice:80        speaches:8000
 searxng:8080      yacy:8090         docling:5001      playwright:3000  pipelines:9099
-stirling:8080
+stirling:8080     nextdraw:3000
 otel-collector:4317   jaeger:16686   phoenix:6006/v1/traces   prometheus:9090   loki:3100   grafana:3000
 mem0:8000         agentmemory:3111
 livekit:7880

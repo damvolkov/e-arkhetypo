@@ -29,7 +29,7 @@ dependencies = [
     "pydantic>=2.10",
     "pydantic-settings>=2.6",
     "pyyaml>=6.0",
-    "e-serde>=0.6.1",
+    "e-serde>=0.6.6",
     ##### crypto #####
     "joserfc>=1.7.5",
     "cryptography>=50.0.2",

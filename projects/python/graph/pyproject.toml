@@ -27,7 +27,7 @@ dependencies = [
     "structlog>=26.1",
     ##### data #####
     "msgspec>=0.21",
-    "e-serde>=0.6.1",
+    "e-serde>=0.6.6",
     "pydantic>=2.10",
     "pydantic-settings>=2.6",
     "pyyaml>=6.0",

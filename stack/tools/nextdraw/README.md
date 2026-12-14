@@ -7,7 +7,9 @@ loads nothing from outside the host (checked 2026-12-14: every request to `127.0
 
 | Piece | What |
 |---|---|
-| `compose.yml` | the published image; provider `custom` (OpenAI-compatible) on the stack's LLM slot |
+| `compose.yml` | built from `Dockerfile`; provider chosen by `NEXTDRAW_PROVIDER` |
+| `Dockerfile` | the upstream image with the house name and mark: `NextDraw` in titles and manifest, Demian's Δ as icon |
+| `brand/` | `icon.svg`, the source; `favicon.ico` (16/32/48) and the 192/512 PNGs drawn from it |
 | `.env.example` | port, slot URL/key/model, output cap, optional admin password |
 | `nextdraw.service` | the systemd user unit |
 
@@ -26,9 +28,12 @@ With the endpoint down the chat answers `cannot_connect` in ~20 s; it does not h
 
 ## Up
 
+Updating is a rebuild: `docker compose build --pull` picks the new upstream `latest` and re-applies the brand.
+
+
 ```bash
 cp .env.example .env
-docker compose up -d --wait                                   # http://127.0.0.1:45860
+docker compose build --pull && docker compose up -d --wait   # http://127.0.0.1:45860
 install -m 644 nextdraw.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now nextdraw
 ```
 

@@ -135,7 +135,7 @@ Puerto = default en host (`:container`). GPU = necesita `nvidia` runtime.
 | front/openwebui | open-webui/open-webui:latest | 8080 | | `static/` |
 | media/livekit | livekit/livekit-server:latest | 7880 | | `livekit.yaml` |
 | tools/stirling | docker.stirlingpdf.com/stirlingtools/stirling-pdf:latest-fat | 8080 | | motor de IA embebido (arranca sólo con `AIENGINE_ENABLED`); MCP en `/mcp`; con pgvector usa `rdb/postgres` + `llm/embed` + slot LLM |
-| tools/nextdraw | ghcr.io/dayuanjiang/next-ai-draw-io:latest | 45860 (loopback) | | diagramas draw.io por prompt (chat + lienzo, versiones, deshacer); draw.io embebido, nada sale del host; usa el slot LLM (`demian-model`, tool calling); `nextdraw.service` |
+| tools/nextdraw | build `nextdraw:local` (ghcr.io/dayuanjiang/next-ai-draw-io + brand) | 45860 (loopback) | | diagramas draw.io por prompt (chat + lienzo, versiones, deshacer); draw.io embebido, nada sale del host; usa el slot LLM (`demian-model`, tool calling); `nextdraw.service` |
 | media/sip | livekit/sip:latest | 5060 | | red `host` |
 | watch/otel-collector | otel/opentelemetry-collector-contrib:latest | 4317 / 4318 / 8889 | | `otel-collector-config.yaml` |
 | watch/jaeger | jaegertracing/all-in-one:latest | 16686 | | |

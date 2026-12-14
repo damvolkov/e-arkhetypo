@@ -13,10 +13,16 @@ loads nothing from outside the host (checked 2026-12-14: every request to `127.0
 
 ## LLM
 
-The slot (`llm/vllm` or `llm/strata`, alias `llm`), model `demian-model` — Gemma 4 26B-A4B today. It needs tool
-calling (`display_diagram`, `edit_diagram`): vLLM runs `--enable-auto-tool-choice --tool-call-parser gemma4`.
-Measured 2026-12-14: a 6-node pipeline in 4 s (7.2k in, 0.6k out). With the slot down (another GPU mode) the chat
-answers `cannot_connect` in ~20 s; it does not hang.
+`NEXTDRAW_PROVIDER` picks it. The app's harness is one tool call per turn (`display_diagram`, `edit_diagram`), so the
+model must emit a real tool call, never the XML as text.
+
+| Provider | Model | Verdict (2026-12-14) |
+|---|---|---|
+| `custom` → the slot (`llm:45100/v1`) | `demian-model` (Gemma 4 26B-A4B) | default, local; unreliable: one English prompt drew in 4 s, a Spanish one wrote the XML as text, then looped |
+| `anthropic` → Alibaba Model Studio token plan | `qwen3.7-plus` | drew a floor plan from shape libraries in 14 s and edited it (+1 shape, +1 connector) in 8 s, Spanish |
+
+Vertex is not an option without a key: the app's `vertexai` provider takes only an Express-mode API key, never ADC.
+With the endpoint down the chat answers `cannot_connect` in ~20 s; it does not hang.
 
 ## Up
 

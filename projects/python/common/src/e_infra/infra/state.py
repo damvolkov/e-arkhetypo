@@ -157,3 +157,7 @@ class Branch[T]:
                 raise SealedError(self.name)
             case False:
                 object.__setattr__(root, self._slot, value)
+
+    def mounted(self, root: Sealable) -> bool:
+        """Whether the branch's lifespan mounted it on `root`, sealed or not."""
+        return getattr(root, self._slot, None) is not None

@@ -128,3 +128,11 @@ async def test_branch_class_access_is_the_descriptor() -> None:
 
 async def test_branch_typed_root_meets_the_owner_protocol() -> None:
     assert isinstance(_Root(), Sealable)
+
+
+async def test_branch_mounted_flips_on_mount_and_ignores_the_seal() -> None:
+    root = _Root()
+    assert _Root.engines.mounted(root) is False
+    root.engines = ["queue"]
+    root.seal()
+    assert _Root.engines.mounted(root) is True

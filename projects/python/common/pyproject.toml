@@ -151,6 +151,11 @@ include = ["src/", "tests/"]
 roots = ["src", "tests"]
 catalog = ["eager"]
 
+[tool.law.profiles.infra]
+### the house's default categories, `state` (the typed root's mechanics: `State`, `Branch[T]`) and `ports` (the shapes
+### the floor's own mechanisms take: `SealablePort`) — Damien, 16/12.
+categories = ["config", "errors", "claw", "context", "logger", "opened", "retry", "settings", "state", "ports"]
+
 ### where a law of the eager catalog does not hold yet, and why. Pragma exceptions license an inline `# law: ignore[...]` or `# noqa`;
 ### file exceptions are the structure the renewal (e-arkhetypo .ergon/plans/TODO_renewal.md) moves, each one retired as its piece lands.
 
@@ -544,14 +549,6 @@ expires = "2027-03-31"
 [[tool.law.exception]]
 rule = "natures.infra-root"
 path = "src/e_infra/infra/query.py"
-reach = "file"
-reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
-rule = "natures.infra-root"
-path = "src/e_infra/infra/state.py"
 reach = "file"
 reason = "infra/ still holds modules outside the closed category set: the renewal (TODO_renewal 7) moves each to its layer or declares it."
 approved = "Damien, 2026-12-02"

@@ -3,7 +3,8 @@
 import pytest
 
 from e_infra.infra.errors import SealedError, UnmountedError
-from e_infra.infra.state import Branch, Sealable, State
+from e_infra.infra.ports import SealablePort
+from e_infra.infra.state import Branch, State
 
 
 async def test_deep_dynamic_assignment_from_zero() -> None:
@@ -127,7 +128,7 @@ async def test_branch_class_access_is_the_descriptor() -> None:
 
 
 async def test_branch_typed_root_meets_the_owner_protocol() -> None:
-    assert isinstance(_Root(), Sealable)
+    assert isinstance(_Root(), SealablePort)
 
 
 async def test_branch_mounted_flips_on_mount_and_ignores_the_seal() -> None:

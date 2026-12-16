@@ -11,12 +11,15 @@ expects one. Attribute names that collide with mapping methods (`keys`, `items`)
 `state["keys"]`.
 
 A typed root is the other shape: it declares one `Branch[T]` per layer, read typed, mounted once by its lifespan and
-refused after it seals. The root is any class that meets `Sealable`; none is named here."""
+refused after it seals. The root is any class that meets `SealablePort`; none is named here."""
 
 from collections.abc import Iterator, MutableMapping
-from typing import Any, Protocol, overload, runtime_checkable
+from typing import TYPE_CHECKING, Any, overload
 
 from e_infra.infra.errors import SealedError, UnmountedError
+
+if TYPE_CHECKING:
+    from e_infra.infra.ports import SealablePort
 
 ### a leaf of the graph: stores, engines, lists — anything at all is what the tree holds.
 type Leaf = object  # law: ignore[symbolon.no-object]
@@ -106,16 +109,6 @@ class State(MutableMapping[str, Leaf]):
         _ = [child.seal() for child in self._nodes.values() if isinstance(child, State)]
 
 
-@runtime_checkable
-class Sealable(Protocol):
-    """What a root answers to the branches it holds: whether it is sealed. Open while the lifespans mount."""
-
-    @property
-    def sealed(self) -> bool:
-        """Whether the root is closed to writes."""
-        ...
-
-
 class Branch[T]:
     """A layer's branch on a typed root: typed on read, written only while the root is open."""
 
@@ -123,7 +116,7 @@ class Branch[T]:
 
     ##### PRIVATE #####
 
-    def _get_mounted(self, root: Sealable) -> T:
+    def _get_mounted(self, root: SealablePort) -> T:
         match getattr(root, self._slot, None):
             case None:
                 raise UnmountedError(self.name)
@@ -143,21 +136,21 @@ class Branch[T]:
     @overload
     def __get__(self, root: None, owner: type) -> Branch[T]: ...
     @overload
-    def __get__(self, root: Sealable, owner: type | None = None) -> T: ...
-    def __get__(self, root: Sealable | None, owner: type | None = None) -> Branch[T] | T:
+    def __get__(self, root: SealablePort, owner: type | None = None) -> T: ...
+    def __get__(self, root: SealablePort | None, owner: type | None = None) -> Branch[T] | T:
         match root:
             case None:
                 return self
             case _:
                 return self._get_mounted(root)
 
-    def __set__(self, root: Sealable, value: T) -> None:
+    def __set__(self, root: SealablePort, value: T) -> None:
         match root.sealed:
             case True:
                 raise SealedError(self.name)
             case False:
                 object.__setattr__(root, self._slot, value)
 
-    def mounted(self, root: Sealable) -> bool:
+    def mounted(self, root: SealablePort) -> bool:
         """Whether the branch's lifespan mounted it on `root`, sealed or not."""
         return getattr(root, self._slot, None) is not None

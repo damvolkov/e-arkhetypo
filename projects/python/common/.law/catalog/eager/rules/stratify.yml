@@ -1660,10 +1660,10 @@
           y500 = 1
 
 - id: stratify.one-unit
-  message: "a file of an entity's `models/` or `nodes/` folder holds one unit: one class a file (the project's flat `models/<x>.py` is natures.models-layer's, the contract `models/logic/**` stratify.contract-unit's)"
+  message: "a file of an entity's `models/` or `nodes/` folder holds one unit: one class a file (the project's flat `models/<x>.py` — and a system's, `systems/<name>/models/<x>.py`, a nested project's layer — is natures.models-layer's, the contract `models/logic/**` stratify.contract-unit's)"
   tags: {law: "1", set: OST, principle: Rooted}
   scope:
-    exclude: ["src/*/models/*.py"]
+    exclude: ["src/*/models/*.py", "src/*/systems/*/models/*.py"]
   severity: warning
   check: {engine: metric, kinds: [unit], measure: classes, over: units}
   fix: {safety: none, reason: "a split, not a move"}
@@ -1675,6 +1675,8 @@
         code: "class ReadNode: ...\n"
       - path: src/pkg/models/fleet.py
         code: "class Fleet: ...\n\nclass Kind: ...\n"
+      - path: src/pkg/systems/acc/models/case.py
+        code: "class Case: ...\n\nclass Turn: ...\n"
     invalid:
       - path: src/pkg/engines/cache/models/row.py
         code: |

@@ -2940,12 +2940,12 @@
           src/pkg/logic/cards/offer.py: "class OfferCard: ...\n"
 
 - id: natures.entity-companion
-  message: "a category folder of entities (`logic/<category>/`, `api/<category>/`) holds its entities and the closed list of companions (`[tool.law.profiles.logic] companions`: models, ports, wires, auth, bank, vendor, base, handle, nodes, and those a project declares): any other module or folder that holds no entity is a drawer, a name for what belongs to an entity or to the layers `models/` and `ports/`"
+  message: "a category folder of entities (`logic/<category>/`, `api/<category>/`) holds its entities and the closed list of companions (`[tool.law.profiles.logic] companions`: models, ports, wires, auth, bank, vendor, base, handle, nodes, and those a project declares): any other module or folder that holds no entity is a drawer, a name for what belongs to an entity or to the layers `models/` and `ports/`; a system (`systems/<name>/`) is a nested project with layers of its own, its categories judged inside them"
   tags: {law: "1", set: OST, principle: Rooted}
   severity: error
   check:
     engine: tree
-    dirs: ["src/*/logic/*", "src/*/api/*", "src/*/cli/*", "src/*/systems/*"]
+    dirs: ["src/*/logic/*", "src/*/api/*", "src/*/cli/*", "src/*/systems/*/logic/*", "src/*/systems/*/api/*", "src/*/systems/*/cli/*"]
     companions: {kind: logic, judge: free}
   scope:
     include: ["src/**"]
@@ -2959,7 +2959,17 @@
       - files:
           src/pkg/logic/cards/accept/card.py: "class AcceptCard: ...\n"
           src/pkg/logic/cards/accept/models.py: "class Piece: ...\n"
+      - files:
+          src/pkg/systems/acc/infra/settings.py: "class SettingsAcc: ...\n"
+          src/pkg/systems/acc/cli/app.py: "class AppCli: ...\n"
+          src/pkg/systems/acc/engines/runner.py: "class RunnerEngine: ...\n"
+          src/pkg/systems/acc/deps.py: "x = 1\n"
+          src/pkg/systems/acc/logic/cards/accept.py: "class AcceptCard: ...\n"
+          src/pkg/systems/acc/logic/cards/models.py: "class Piece: ...\n"
     invalid:
+      - files:
+          src/pkg/systems/acc/logic/cards/accept.py: "class AcceptCard: ...\n"
+          src/pkg/systems/acc/logic/cards/helpers.py: "class Piece: ...\n"
       - files:
           src/pkg/logic/cards/accept.py: "class AcceptCard: ...\n"
           src/pkg/logic/cards/helpers.py: "class Piece: ...\n"

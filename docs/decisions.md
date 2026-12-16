@@ -80,3 +80,26 @@ appeared in docling.pdf). Validation proven at the ASGI boundary: `templates.sec
 **Rejected.** Making `paper` the default silently: it changes the graph shape every existing caller sees, and the
 document type that wants it can ask. Dropping `person` from `document` instead: loses real people for non-paper documents
 where they belong.
+
+## 2026-12-16 — The law's base lives in common as data; a project reads it from `.law/catalog/eager/`
+
+**Decision.** e-law ≥ 0.13.0 carries no catalog: a project names it in `[tool.law] catalog = ["eager"]` and e-law reads
+`<root>/.law/catalog/eager/`, tracked in git like a `ruff.toml`. The base is data and lives beside the forms every project
+materializes: `projects/python/common/.law/catalog/eager/` (e-law 0.13.1's `catalog/python/eager`, verbatim). The rust base
+(`catalog/rust/eager`) waits: no rust common exists and the `frozen-templates` hook admits only `projects/python/common`.
+The base is sealed by `SHA256SUMS` at its root; `make catalog-seal` rewrites it, `make catalog-check` (offline, in
+`check` and `ci`) fails on a changed byte, a missing file or an unsealed extra, and warns, exit 0, of any rule under
+`.law/catalog/local/` (a project's own rule is reversed into common's base, then re-landed). `make catalog-test` proves
+the base with `law test` through `uvx --from 'e-law[python]==0.13.1'` (`LAW_TEST`), the engine that reads it, not common's
+pinned 0.7.0: 249 rules, 1316 cases, 0 failed. A catalog edit never needs an e-law release again.
+The consumer side (landing the base in a generated project at its pinned common ref) is `taxis repo extract URL REF
+projects/python/common/.law/catalog/eager --dest .law/catalog/eager`; it is no make target in common, whose Makefile no
+project copies, and the templates' Makefiles are frozen.
+**Evidence.** e-law 0.13.0 (catalog removed from the binary, #48) and 0.13.1 on PyPI; findings reported identical
+between the built-in and the tracked catalog on aivo (Damien, 16/12; not re-run here). Run here: `make catalog-check` passes
+clean, fails on a one-byte edit and on an extra file, passes with the warning naming `local.mine` for a local rule;
+`law test` 249 rules / 1316 cases / 0 failed.
+**Rejected.** The catalog inside the binary (every rule edit is an e-law release, the cost this removes). The base in
+e-law's repo (the law would version with the engine, not with the forms it governs, and a project could not read it from
+its own tree). An installed package (a second resolver and a version to pin for what is a directory of YAML, and no diff
+in the project's own review).

@@ -1,0 +1,12 @@
+- kind: models
+  home: ["src/**/models.py"]
+  never: [typing.Protocol, typing_extensions.Protocol]
+  thresholds: {units: 16, lines: 500}
+
+- kind: nodes
+  home: ["src/**/nodes.py"]
+  thresholds: {units: 16, lines: 500}
+
+- kind: unit
+  home: ["src/**/models/*.py", "src/**/nodes/*.py"]
+  thresholds: {units: 1}

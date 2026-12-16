@@ -1,0 +1,762 @@
+- id: symbolon.no-any-field
+  formerly: [any-annotation]
+  message: "Any hides the type: name it — ruff ANN401 holds a signature's top level, this rule a field, a variable and a type argument"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      all:
+        - any:
+            - {kind: identifier, regex: '^Any$'}
+            - {kind: attribute, regex: '^typing\.Any$'}
+        - inside: {kind: type, stopBy: end}
+        - not:
+            inside:
+              kind: type
+              any:
+                - inside: {kind: typed_parameter}
+                - inside: {kind: typed_default_parameter}
+                - inside: {kind: function_definition, field: return_type}
+  fix: {safety: none, reason: "the real type is a fact about the data that the annotation does not hold"}
+  cases:
+    valid:
+      - "def f(x: Any) -> Any: ..."
+      - "def f(*args: Any, **kwargs: Any) -> None: ..."
+      - "x: Mapping[str, Branch]"
+      - 'y = cast("Any", z)'
+    invalid:
+      - "x: Any = None"
+      - "class A:\n    rule: dict[str, Any]\n"
+      - "def f(x: Mapping[str, Any]) -> None: ..."
+      - "def f() -> list[Any]: ..."
+      - "type Row = Mapping[str, typing.Any]"
+
+- id: symbolon.no-object
+  formerly: [object-annotation]
+  message: "object is avoidable: a return or a field that hides the type — name it, bind a type parameter or a Protocol; where anything at all is the contract of a return or a field: register an exception (a parameter that takes anything is let through, and so is the implementation under `@overload` signatures: they are its contract)"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      all:
+        - {kind: identifier, regex: '^object$'}
+        - inside: {kind: type, stopBy: end}
+        - not: {inside: {any: [{kind: typed_parameter}, {kind: typed_default_parameter}], stopBy: end}}
+        - not:
+            inside:
+              kind: function_definition
+              stopBy: end
+              has: {field: name, regex: '^__(eq|ne|contains|exit|aexit|setattr)__$'}
+        - not:
+            inside:
+              any:
+                - kind: function_definition
+                  follows: {kind: decorated_definition, has: {kind: decorator, regex: '^@(typing\.)?overload$'}}
+                - kind: decorated_definition
+                  follows: {kind: decorated_definition, has: {kind: decorator, regex: '^@(typing\.)?overload$'}}
+              stopBy: end
+  fix: {safety: none, reason: "a named type, a type parameter or a Protocol are three designs, and some places truly take anything"}
+  cases:
+    valid:
+      - "def __eq__(self, other: object) -> bool: ..."
+      - "async def __aexit__(self, *exc: object) -> None: ..."
+      - "def f[T](x: T) -> T: ..."
+      - "def f(x: object) -> None: ..."
+      - "def f(state: Mapping[str, object], *args: object, flag: object = None) -> None: ..."
+      - "@overload\ndef f(x: int) -> Box[int]: ...\n@overload\ndef f(x: str) -> Box[str]: ...\ndef f(x: object) -> Box[object]: ..."
+      - "class Walker:\n    @typing.overload\n    async def walk(self, x: int) -> Box[int]: ...\n\n    async def walk(self, x: object) -> Box[object]: ..."
+    invalid:
+      - "x: Mapping[str, object]"
+      - "@overload\ndef f(x: int) -> Box[int]: ...\ndef f(x: object) -> Box[object]: ...\n\ndef g() -> Box[object]: ..."
+      - "def f() -> object: ..."
+      - "def f(x: int) -> Mapping[str, object]: ..."
+      - "class Box:\n    held: object\n"
+
+- id: symbolon.no-object-base
+  message: "no `object` among the bases: every class inherits from it already — name the base you mean or write none"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: UP004}
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "class Unit: ...\n"
+      - "class Unit(Base): ...\n"
+    invalid:
+      - "class Unit(object): ...\n"
+      - "class Unit(object, Base): ...\n"
+    fixed:
+      - code: "class Unit(object): ...\n"
+        expect: "class Unit: ...\n"
+      - code: "class Unit(object, Base): ...\n"
+        expect: "class Unit(Base): ...\n"
+
+- id: symbolon.no-cast
+  formerly: [cast]
+  message: "no cast: it tells the checker what is not proven — narrow, type the source or fix the stub; one that survives: register an exception"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: call
+      has: {field: function, regex: '^((typing|typing_extensions|t|tp)\.)?cast$'}
+      not:
+        has: {field: arguments, regex: '^\(\s*"?LiteralString"?\s*,'}
+  fix: {safety: none, reason: "removing the cast turns a silenced claim into a checker error that only narrowing or a typed source resolves"}
+  cases:
+    valid:
+      - "x = convert(value, T)"
+      - "sql = cast(LiteralString, text)"
+    invalid:
+      - 'x = cast("Any", state)'
+      - "x = typing.cast(int, y)"
+      - "import typing as t\n\nx = t.cast('int', 1)\n"
+
+- id: symbolon.no-type-ignore
+  formerly: [type-ignore]
+  message: "never silence the checker: `# type: ignore` and `# ty: ignore` hide the failure — fix the annotation; an upstream gap is a marked cast with the diagnostic as its reason"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: comment
+      regex: '^#\s*(type|ty|pyright|mypy):\s*ignore'
+  fix: {safety: none, reason: "deleting the pragma resurfaces the diagnostic it hid, which still has to be fixed"}
+  cases:
+    valid:
+      - "x = 1  # noqa: E501 — the URL"
+      - "### the type is ignored upstream."
+    invalid:
+      - "x = f()  # type: ignore"
+      - "x = f()  # ty: ignore[invalid-type-form]"
+      - "x = f()  # pyright: ignore"
+
+- id: symbolon.no-empty-sentinel
+  formerly: [empty-sentinel]
+  message: 'absence is a type, never a value: `X | None = None` when it may be absent, a non-empty type when it may not — never `""`'
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - all:
+            - kind: assignment
+            - has: {field: type, kind: type}
+            - has: {field: right, kind: string, regex: '^(""|'''')$'}
+        - all:
+            - kind: typed_default_parameter
+            - has: {field: value, kind: string, regex: '^(""|'''')$'}
+        - all:
+            - kind: call
+            - has: {field: function, regex: '^(SecretStr|Secret)$'}
+            - has: {field: arguments, regex: '^\((""|'''')\)$'}
+  fix: {safety: none, reason: "`X | None` or a required non-empty value is a choice, and every reader testing for `\"\"` changes with it"}
+  cases:
+    valid:
+      - "ask: Said | None = None"
+      - 'sep: str = " | "'
+      - 'x = ""'
+      - "def f(a: str | None = None) -> None: ..."
+      - "KEY: SecretStr | None = None"
+    invalid:
+      - 'ask: str = ""'
+      - "code: str = ''"
+      - 'def f(a: str = "") -> None: ...'
+      - 'KEY: SecretStr = SecretStr("")'
+
+- id: symbolon.read-only-field
+  formerly: [mutable-field]
+  message: "a field is read-only at its surface: Mapping, Sequence or tuple, frozenset — never dict, list or set"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: assignment
+      inside: {kind: expression_statement, inside: {kind: block, inside: {kind: class_definition}}}
+      has: {field: type, kind: type, regex: '^(dict|list|set)\['}
+  fix: {safety: none, reason: "a read-only annotation breaks every writer of the field, and a decoder may need the concrete type"}
+  cases:
+    valid:
+      - "class A:\n    m: Mapping[str, int]\n"
+      - "class A:\n    messages: Annotated[list[AnyMessage], add_messages]\n"
+      - "class A:\n    def f(self) -> None:\n        x: dict[str, int] = {}\n"
+    invalid:
+      - "class A:\n    m: dict[str, int]\n"
+      - "class A(BaseSettings):\n    ROUTE: dict[Line, Brand] = Field(default_factory=dict)\n"
+
+- id: symbolon.strenum-not-literal
+  formerly: [literal-alias]
+  message: "a closed set of words is a StrEnum, never a Literal alias"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - all:
+            - kind: type_alias_statement
+            - regex: 'Literal\['
+        - all:
+            - kind: assignment
+            - inside: {kind: expression_statement, inside: {kind: module}}
+            - has: {field: right, regex: '^(typing\.)?Literal\['}
+  fix: {safety: none, reason: "the enum's members are named by hand, and every string literal that meets the alias becomes a member"}
+  cases:
+    valid:
+      - "type Postcode = Annotated[str, Meta(pattern='x')]"
+      - "class Feed(StrEnum):\n    NONE = auto()\n"
+      - "def f(mode: Literal['r']) -> None: ..."
+    invalid:
+      - 'type Feed = Literal["none", "name"]'
+      - 'Feed = Literal["none", "name"]'
+
+- id: symbolon.no-string-getattr
+  formerly: [string-getattr]
+  message: "an attribute is named by the code, not by a string: getattr, hasattr, setattr or delattr with a literal name is banned"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: call
+      all:
+        - has: {field: function, regex: '^(getattr|hasattr|setattr|delattr)$'}
+        - has:
+            field: arguments
+            has:
+              kind: string
+              nthChild: 2
+              not: {regex: '^[rbu]*["'']__\w+__["'']$'}
+  fix: {safety: none, reason: "a default or a hasattr test means the attribute may be missing, which plain access would turn into a raise"}
+  cases:
+    valid:
+      - "getattr(state, str(slot))"
+      - "name = getattr(fn, '__name__', '')"
+      - "ok = hasattr(kind, '__qualname__')"
+    invalid:
+      - 'getattr(cls, "run", None)'
+      - 'hasattr(kind, "_is_protocol")'
+
+- id: symbolon.final-constant
+  formerly: [final-constant]
+  message: "a module-level constant is Final"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: assignment
+      inside: {kind: expression_statement, inside: {kind: module}}
+      has: {field: left, kind: identifier, regex: '^[A-Z][A-Z0-9_]*$', pattern: $NAME}
+      all:
+        - has: {field: right, pattern: $VALUE}
+        - not:
+            has: {field: type, kind: type, regex: 'Final'}
+        - any:
+            - has: {field: type, kind: type, pattern: $TYPE}
+            - not: {has: {field: type, kind: type}}
+    transform:
+      ARG:
+        replace:
+          source: $TYPE
+          replace: '^(.+)$'
+          by: '[$1]'
+    fix: '$NAME: Final$ARG = $VALUE'
+    imports: [typing.Final]
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "LIMIT: Final = 30"
+      - "ELogger = beartype(ELogger)"
+      - "MORNING, NIGHT = 6, 21"
+      - "LIMIT: int"
+    invalid:
+      - "PLACEHOLDER_KEY = 'EMPTY'"
+      - "OPEN_TIMEOUT: float = 10.0"
+      - "COLORS: Mapping[str, str] = MappingProxyType({})"
+    fixed:
+      - code: "X = 1\n"
+        expect: "from typing import Final\n\nX: Final = 1\n"
+      - code: "\"\"\"Doc.\"\"\"\n\nimport os\n\nLIMIT: float = 10.0\nCOLORS: Mapping[str, str] = MappingProxyType({\n    'a': 'b',\n})\nOTHER = 'x'\n"
+        expect: "\"\"\"Doc.\"\"\"\n\nimport os\nfrom typing import Final\n\nLIMIT: Final[float] = 10.0\nCOLORS: Final[Mapping[str, str]] = MappingProxyType({\n    'a': 'b',\n})\nOTHER: Final = 'x'\n"
+      - code: "from typing import Final\n\nX = 1\n"
+        expect: "from typing import Final\n\nX: Final = 1\n"
+      - code: "\"\"\"Doc.\"\"\"\n\nX = 1\n"
+        expect: "\"\"\"Doc.\"\"\"\n\nfrom typing import Final\n\nX: Final = 1\n"
+      - code: "from __future__ import annotations\n\nX = 1\n"
+        expect: "from __future__ import annotations\nfrom typing import Final\n\nX: Final = 1\n"
+
+- id: symbolon.with-open-context
+  message: "every resource has a scope: a file is opened in a `with`"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: SIM115}
+  fix: {safety: none, reason: "ruff offers no fix: what the scope encloses is the author's"}
+  cases:
+    valid:
+      - "def read(name: str) -> str:\n    with open(name) as handle:\n        return handle.read()\n"
+    invalid:
+      - "def read(name: str) -> str:\n    handle = open(name)\n    return handle.read()\n"
+
+- id: symbolon.with-open-path
+  message: "a file is opened through its `Path`, in a `with`: never the builtin `open`"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  severity: error
+  check:
+    engine: ruff
+    code: PTH123
+    settings:
+      lint.preview: true
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "from pathlib import Path\n\n\ndef read(path: Path) -> str:\n    with path.open() as handle:\n        return handle.read()\n"
+    invalid:
+      - "def read(name: str) -> str:\n    with open(name) as handle:\n        return handle.read()\n"
+    fixed:
+      - code: "def read(name: str) -> str:\n    with open(name) as handle:\n        return handle.read()\n"
+        expect: "import pathlib\ndef read(name: str) -> str:\n    with pathlib.Path(name).open() as handle:\n        return handle.read()\n"
+      - code: "from pathlib import Path\n\n\ndef read(name: str) -> str:\n    with open(name, 'rb') as handle:\n        return handle.read()\n"
+        expect: "from pathlib import Path\n\n\ndef read(name: str) -> str:\n    with Path(name).open('rb') as handle:\n        return handle.read()\n"
+
+- id: symbolon.no-jump-finally
+  message: "`finally` never returns, breaks or continues: it swallows the exception in flight"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: B012}
+  fix: {safety: none, reason: "ruff offers no fix: what the jump meant to do has to move out of the cleanup"}
+  cases:
+    valid:
+      - "def run() -> int:\n    try:\n        return 1\n    finally:\n        print('done')\n"
+    invalid:
+      - "def run() -> int:\n    try:\n        return 1\n    finally:\n        return 2\n"
+
+- id: symbolon.no-bare-except-clause
+  message: "catch specific: never a bare `except:`"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: E722}
+  fix: {safety: none, reason: "ruff offers no fix: which exception fails here is the author's to name"}
+  cases:
+    valid:
+      - "try:\n    run()\nexcept ValueError:\n    stop()\n"
+    invalid:
+      - "try:\n    run()\nexcept:\n    stop()\n"
+
+- id: symbolon.no-bare-except-blind
+  message: "catch specific: `except Exception` only at a boundary, logged and re-raised"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: BLE001}
+  fix: {safety: none, reason: "ruff offers no fix: which exception fails here is the author's to name"}
+  cases:
+    valid:
+      - "try:\n    run()\nexcept ValueError:\n    stop()\n"
+    invalid:
+      - "try:\n    run()\nexcept Exception:\n    stop()\n"
+
+- id: symbolon.chain-cause
+  message: "chain the cause: re-raise with `raise New(...) from error`"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: B904}
+  fix: {safety: none, reason: "ruff offers no fix: whether the cause is the error or none is the author's"}
+  cases:
+    valid:
+      - "try:\n    run()\nexcept ValueError as error:\n    raise KeyError('k') from error\n"
+    invalid:
+      - "try:\n    run()\nexcept ValueError:\n    raise KeyError('k')\n"
+
+- id: symbolon.no-any-return
+  message: "no `Any` as a return: name the type, bind a type parameter or a Protocol — ruff's ANN401 holds it too, but a per-file ignore of the project's ruff configuration silences that one and this one answers only to an exception"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      all:
+        - any:
+            - {kind: identifier, regex: '^Any$'}
+            - {kind: attribute, regex: '^typing\.Any$'}
+        - inside:
+            kind: type
+            inside: {kind: function_definition, field: return_type}
+  fix: {safety: none, reason: "the real type is a fact about the data that the annotation does not hold"}
+  cases:
+    valid:
+      - "def f(x: int) -> int: ..."
+      - "def f(x: Any) -> None: ..."
+      - "def f() -> list[Any]: ..."
+    invalid:
+      - "def f() -> Any: ..."
+      - "import typing\n\n\nclass A:\n    async def load(self) -> typing.Any: ...\n"
+
+- id: symbolon.no-any-signature
+  message: "no `Any` atop a signature: name the type, bind a type parameter or a Protocol"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: ANN401, detail: true}
+  fix: {safety: none, reason: "ruff offers no fix: the type `Any` hides is the author's to name"}
+  cases:
+    valid:
+      - "def run(value: int) -> None: ...\n"
+    invalid:
+      - "from typing import Any\n\n\ndef run(value: Any) -> None: ...\n"
+
+- id: symbolon.modern-syntax-union
+  message: "modern syntax only: `X | Y`, never `Union`"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: UP007}
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "def run(value: int | str) -> None: ...\n"
+    invalid:
+      - "from typing import Union\n\n\ndef run(value: Union[int, str]) -> None: ...\n"
+    fixed:
+      - code: "from typing import Union\n\n\ndef run(value: Union[int, str]) -> None: ...\n"
+        expect: "from typing import Union\n\n\ndef run(value: int | str) -> None: ...\n"
+
+- id: symbolon.modern-syntax-optional
+  message: "modern syntax only: `X | None`, never `Optional`"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: UP045}
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "def run(value: int | None) -> None: ...\n"
+    invalid:
+      - "from typing import Optional\n\n\ndef run(value: Optional[int]) -> None: ...\n"
+    fixed:
+      - code: "from typing import Optional\n\n\ndef run(value: Optional[int]) -> None: ...\n"
+        expect: "from typing import Optional\n\n\ndef run(value: int | None) -> None: ...\n"
+
+- id: symbolon.annotated-argument
+  message: "everything typed: every argument is annotated"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: ANN001, detail: true}
+  fix: {safety: none, reason: "ruff offers no fix: the argument's type is the author's to name"}
+  cases:
+    valid:
+      - "def run(value: int) -> None: ...\n"
+    invalid:
+      - "def run(value) -> None: ...\n"
+
+- id: symbolon.annotated-return
+  message: "everything typed: every public function's return is annotated"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: ANN201, detail: true}
+  fix: {safety: none, reason: "ruff infers a return only from what it returns, and unsafely: the type is the author's to name"}
+  cases:
+    valid:
+      - "def run(value: int) -> int:\n    return value\n"
+    invalid:
+      - "def run(value: int):\n    return value\n"
+
+- id: symbolon.no-mutable-default
+  message: "a class attribute is never a mutable default: a frozen value, or a `ClassVar`"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: RUF012}
+  fix: {safety: none, reason: "ruff offers no fix: frozen or ClassVar is the author's choice"}
+  cases:
+    valid:
+      - "class Box:\n    items: tuple[int, ...] = ()\n"
+    invalid:
+      - "class Box:\n    items: list[int] = []\n"
+
+- id: symbolon.no-mutable-argument
+  message: "a function default is never mutable: `None` and the value built inside, or a frozen one"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: B006}
+  fix: {safety: none, reason: "None-and-build or a frozen value is the author's choice, and the body that builds it is theirs"}
+  cases:
+    valid:
+      - "def f(items: tuple[int, ...] = ()) -> None: ...\n"
+      - "def f(items: list[int] | None = None) -> None: ...\n"
+    invalid:
+      - "def f(items: list[int] = []) -> None: ...\n"
+      - "class Box:\n    def f(self, seen: dict[str, int] = {}) -> None: ...\n"
+
+- id: symbolon.typed
+  message: "the types hold: ty finds no error"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  severity: error
+  check: {engine: ty}
+  fix: {safety: none, reason: "ty offers no fix"}
+  cases:
+    valid:
+      - files:
+          src/pkg/size.py: "size: int = 1\n"
+    invalid:
+      - files:
+          src/pkg/size.py: "size: int = 'one'\n"
+
+- id: symbolon.provider-lifecycle
+  message: "a provider that holds state owns its lifecycle: `__aenter__`, `__aexit__` and `health`, its own or inherited; a stateless in-process adapter (no `__init__`, no fields, no context of its own) owes none"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  scope:
+    exclude: &reserved ["**/__init__.py", "**/models.py", "**/enums.py", "**/state.py", "**/nodes/**"]
+  severity: error
+  check: {engine: profile, kinds: [driver, adapter], aspect: methods, stateless: [adapter]}
+  fix: {safety: none, reason: "what opening, closing and health mean for a resource is the provider's to write"}
+  cases:
+    valid:
+      - path: src/pkg/providers/drivers/web/serper.py
+        code: "class SerperWebDriver:\n    async def __aenter__(self): ...\n    async def __aexit__(self, *exc): ...\n    async def health(self): ...\n"
+      - path: src/pkg/providers/drivers/web/serper.py
+        code: "class Pooled:\n    async def __aenter__(self): ...\n    async def __aexit__(self, *exc): ...\n\n\nclass SerperWebDriver(Pooled):\n    async def health(self): ...\n"
+      - path: src/pkg/providers/drivers/web/serper.py
+        code: "from contextlib import AbstractAsyncContextManager\n\n\nclass SerperWebDriver(AbstractAsyncContextManager):\n    async def health(self): ...\n"
+      - path: src/pkg/providers/adapters/codec/toml.py
+        code: "from typing import ClassVar\n\n\nclass TomlCodecAdapter:\n    format: ClassVar[str] = \"toml\"\n\n    def loads(self, data: bytes) -> dict[str, str]: ...\n"
+    invalid:
+      - path: src/pkg/providers/drivers/store/postgres.py
+        code: "class PostgresStoreDriver:\n    def __init__(self, url: str) -> None:\n        self._url = url\n"
+      - path: src/pkg/providers/adapters/codec/yaml.py
+        code: "from dataclasses import dataclass\n\n\n@dataclass\nclass YamlCodecAdapter:\n    width: int\n"
+      - path: src/pkg/providers/drivers/web/serper.py
+        code: "class SerperWebDriver:\n    async def __aenter__(self): ...\n    async def __aexit__(self, *exc): ...\n"
+      - path: src/pkg/providers/adapters/markdown/anytomd.py
+        code: "class Base:\n    async def health(self): ...\n\n\nclass AnytomdAdapter(Base):\n    def __init__(self, model: str) -> None:\n        self._model = model\n"
+
+- id: symbolon.port-protocol
+  message: "a port is a Protocol: it names Protocol among its own bases"
+  tags: {law: "9", set: SYMBOLON, principle: Expressive}
+  scope:
+    exclude: *reserved
+  severity: error
+  check: {engine: profile, kinds: [port], aspect: bases}
+  fix: {safety: none, reason: "turning a class into a Protocol changes who may implement it, which its implementers must follow"}
+  cases:
+    valid:
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol\n\n\nclass DatabasePort(Protocol): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "import typing\n\n\nclass Provider(typing.Protocol): ...\n\n\nclass DatabasePort(Provider, typing.Protocol): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol, TypeVar\n\nT = TypeVar(\"T\")\n\n\nclass Provider(Protocol): ...\n\n\nclass DatabasePort(Provider, Protocol[T]): ...\n"
+    invalid:
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol\n\n\nclass Provider(Protocol): ...\n\n\nclass DatabasePort(Provider): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "class DatabasePort: ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from abc import ABC\n\n\nclass DatabasePort(ABC): ...\n"
+
+- id: symbolon.models-protocol
+  message: "a Protocol lives in a ports module, never in `models.py`: `ports.py` of the package, or the project's `ports/` when shared; the models hold values, the ports hold the shapes a consumer asks of them"
+  tags: {law: "9", set: SYMBOLON, principle: Expressive}
+  severity: error
+  check: {engine: profile, kinds: [models], aspect: barred}
+  fix: {safety: none, reason: "the class moves to a ports module and its importers follow, and a value its signature names then needs a Protocol view of its own, which is the author's design"}
+  cases:
+    valid:
+      - path: src/pkg/processors/ingest/models.py
+        code: "from dataclasses import dataclass\n\n\n@dataclass\nclass IngestRead:\n    text: str\n"
+      - path: src/pkg/processors/ingest/models.py
+        code: "class Protocol: ...\n\n\nclass IngestFile(Protocol): ...\n"
+      - path: src/pkg/processors/ingest/models.py
+        code: "from pkg.ports.file import FilePort\n\n\nclass IngestFile(FilePort): ...\n"
+    invalid:
+      - path: src/pkg/engines/agents/models.py
+        code: "from typing import Protocol\n\n\nclass SummaryFile(Protocol):\n    text: str\n"
+      - path: src/pkg/engines/agents/models.py
+        code: "import typing_extensions as te\n\n\nclass SummaryFile(te.Protocol[int]): ...\n"
+
+- id: symbolon.ports-only-protocols
+  message: "`ports.py` and every module under the project's `ports/` hold only Protocols: a class of them names `typing.Protocol` among its own bases; a value a port names sits in `models.py`"
+  tags: {law: "9", set: SYMBOLON, principle: Expressive}
+  severity: error
+  check: {engine: profile, kinds: [need], aspect: bases}
+  fix: {safety: none, reason: "the value moves to the package's models.py and its importers follow, unless a signature of the ports module names it, which a Protocol view of the value answers and only its author designs"}
+  cases:
+    valid:
+      - path: src/pkg/processors/ingest/ports.py
+        code: "from typing import Protocol\n\n\nclass IngestFile(Protocol):\n    text: str\n"
+      - path: src/pkg/logic/middlewares/ports.py
+        code: "import typing\n\nfrom pkg.ports.base import Provider\n\n\nclass AttachedFile(Provider, typing.Protocol): ...\n"
+      - path: src/pkg/ports/providers/store.py
+        code: "from typing import Protocol\n\n\nclass StorePort(Protocol): ...\n\n\nclass StoreRow(Protocol):\n    text: str\n"
+    invalid:
+      - path: src/pkg/processors/ingest/ports.py
+        code: "from dataclasses import dataclass\n\n\n@dataclass\nclass IngestRead:\n    text: str\n"
+      - path: src/pkg/ports/providers/store.py
+        code: "class Row: ...\n"
+      - path: src/pkg/ports/engines.py
+        code: "class Thing: ...\n"
+      - path: src/pkg/processors/ingest/ports.py
+        code: "from enum import StrEnum\n\n\nclass Kind(StrEnum):\n    A = \"a\"\n"
+
+- id: symbolon.no-finalizer
+  message: "no `__del__`: non-deterministic and not run at shutdown; a scope (`with`) owns the resource, `weakref.finalize` is the net"
+  tags: {law: "4", set: SYMBOLON, principle: Asynchronous}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: function_definition
+      has: {field: name, regex: '^__del__$'}
+      inside: {kind: class_definition, stopBy: {kind: function_definition}}
+  fix: {safety: none, reason: "the release moves into a context manager or a weakref.finalize that must not reference the object, a design the finalizer does not hold"}
+  cases:
+    valid:
+      - "class Handle:\n    def close(self) -> None: ...\n"
+      - "class Handle:\n    def __init__(self) -> None:\n        self._fin = weakref.finalize(self, release)\n"
+      - "def __del__() -> None: ...\n"
+    invalid:
+      - "class Handle:\n    def __del__(self) -> None:\n        self.close()\n"
+
+- id: symbolon.port-suffix
+  message: "every Protocol of the project ends in Port, wherever it sits — the project's `ports/`, a package's or a category's `ports.py`, and any other module (`infra/`, `ops/` included: a shape named `Named` or `TextSink` is a port named wrong): a capability named for what the world offers (`DatabasePort`, never `PostgresPort` nor `Database`), the base of a nature (`EnginePort`, `ProcessorPort`, never `Engine`), an entity port and a need port of logic (`CheckPort`, `ClockPort`, never `Check` nor `MinuteView`): no base is exempt; rename the class and every import of it"
+  tags: {law: "9", set: SYMBOLON, principle: Expressive}
+  scope:
+    include: ["src/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: class_definition
+      has: {field: superclasses, regex: '\bProtocol\b'}
+      not:
+        has: {field: name, regex: 'Port$'}
+    rename: {suffix: Port}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol\n\n\nclass DatabasePort(Protocol): ...\n"
+      - path: src/pkg/ports/processors.py
+        code: "from typing import Protocol\n\n\nclass ProcessorPort(Protocol): ...\n\n\nclass GraphProcessorPort(ProcessorPort, Protocol): ...\n"
+      - path: src/pkg/ports/providers/document.py
+        code: "from typing import Protocol\n\n\nclass IpidPort(Protocol): ...\n\n\nclass DocPort(Protocol): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol\n\n\nclass DatabasePort(Protocol): ...\n\n\nclass Row:\n    id: int\n"
+      - path: src/pkg/logic/minutes/ports.py
+        code: "from typing import Protocol\n\n\nclass MinutePort(Protocol): ...\n"
+      - path: src/pkg/infra/opened.py
+        code: "from typing import Protocol\n\n\nclass NamedPort(Protocol): ...\n"
+    invalid:
+      - path: src/pkg/infra/opened.py
+        code: "from typing import Protocol\n\n\nclass Named(Protocol): ...\n"
+      - path: src/pkg/ops/crypto.py
+        code: "from typing import Protocol\n\n\nclass CryptoConfig(Protocol): ...\n"
+      - path: src/pkg/logic/minutes/ports.py
+        code: "from typing import Protocol\n\n\nclass MinuteView(Protocol): ...\n"
+      - path: src/pkg/logic/middlewares/introspection/ports.py
+        code: "from typing import Protocol\n\n\nclass Check(Protocol): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol\n\n\nclass Database(Protocol): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "import typing\n\n\nclass PostgresDriver(Provider, typing.Protocol): ...\n"
+      - path: src/pkg/ports/engines.py
+        code: "from typing import Protocol\n\n\nclass Engine(Protocol): ...\n"
+      - path: src/pkg/ports/provider.py
+        code: "from typing import Protocol\n\n\nclass Provider(Protocol): ...\n"
+      - path: src/pkg/ports/providers/store.py
+        code: "from typing import Protocol\n\n\nclass Database(Protocol): ...\n"
+    fixed:
+      - files:
+          src/pkg/ports/database.py: "from typing import Protocol\n\n__all__ = [\"Database\"]\n\n\nclass Database(Protocol): ...\n"
+          src/pkg/app.py: "from pkg.ports.database import Database\n\n\ndef use(db: Database) -> Database:\n    return db\n"
+          src/pkg/drivers/pg.py: "from pkg.ports.database import Database as Base\n\n\nclass PgDriver(Base): ...\n"
+          src/pkg/other.py: "import pkg.ports.database as ports\n\nNAME = \"pkg.ports.database.Database\"\n\n\ndef use(db: ports.Database) -> None: ...\n"
+        expect:
+          src/pkg/ports/database.py: "from typing import Protocol\n\n__all__ = [\"DatabasePort\"]\n\n\nclass DatabasePort(Protocol): ...\n"
+          src/pkg/app.py: "from pkg.ports.database import DatabasePort\n\n\ndef use(db: DatabasePort) -> DatabasePort:\n    return db\n"
+          src/pkg/drivers/pg.py: "from pkg.ports.database import DatabasePort as Base\n\n\nclass PgDriver(Base): ...\n"
+          src/pkg/other.py: "import pkg.ports.database as ports\n\nNAME = \"pkg.ports.database.DatabasePort\"\n\n\ndef use(db: ports.DatabasePort) -> None: ...\n"
+      - files:
+          src/pkg/logic/middlewares/introspection/ports.py: "from typing import Protocol\n\n\nclass Check(Protocol): ...\n"
+          src/pkg/logic/middlewares/introspection/runner.py: "from pkg.logic.middlewares.introspection.ports import Check\n\n\nclass Run:\n    check: Check\n"
+        expect:
+          src/pkg/logic/middlewares/introspection/ports.py: "from typing import Protocol\n\n\nclass CheckPort(Protocol): ...\n"
+          src/pkg/logic/middlewares/introspection/runner.py: "from pkg.logic.middlewares.introspection.ports import CheckPort\n\n\nclass Run:\n    check: CheckPort\n"
+
+- id: symbolon.protocol-home
+  message: "a Protocol always lives in a ports module, wherever it sits — the project's `ports/`, a package's `ports.py`, a mirror's `ports.py` (`api/lifespan/providers/ports.py`): a Protocol in `base.py`, `models.py` or an entity's module is a shape hidden where no one looks for it; `infra/` and `ops/` are no exception: a Protocol there is the shape of what the module takes, a port all the same"
+  tags: {law: "9", set: SYMBOLON, principle: Expressive}
+  scope:
+    include: ["src/**/*.py"]
+    exclude: ["src/**/ports.py", "src/*/ports/**", "src/*/logic/ports/**", "src/*/api/ports/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: class_definition
+      has: {field: superclasses, regex: '\bProtocol\b'}
+  fix: {safety: none, reason: "the Protocol moves to the ports module beside its readers and every importer follows; which ports module is the author's to say"}
+  cases:
+    valid:
+      - path: src/pkg/ops/ports.py
+        code: "from typing import Protocol\n\n\nclass CryptoConfigPort(Protocol):\n    key: bytes\n"
+      - path: src/pkg/logic/ports/agents.py
+        code: "from typing import Protocol\n\n\nclass AgentPort(Protocol): ...\n"
+      - path: src/pkg/api/lifespan/providers/ports.py
+        code: "from typing import Protocol\n\n\nclass BuiltPort(Protocol): ...\n"
+      - path: src/pkg/ports/engines.py
+        code: "from typing import Protocol\n\n\nclass EnginePort(Protocol): ...\n"
+    invalid:
+      - path: src/pkg/infra/opened.py
+        code: "from typing import Protocol\n\n\nclass Named(Protocol): ...\n"
+      - path: src/pkg/ops/crypto.py
+        code: "from typing import Protocol\n\n\nclass CryptoConfig(Protocol): ...\n"
+      - path: src/pkg/api/lifespan/providers/base.py
+        code: "from typing import Protocol\n\n\nclass Built(Protocol): ...\n"
+      - path: src/pkg/engines/cache/engine.py
+        code: "import typing\n\n\nclass Store(typing.Protocol): ...\n\n\nclass CacheEngine: ...\n"
+
+- id: symbolon.isdecimal
+  message: "`str.isdigit()` accepts what `int()` refuses — superscripts and other digit marks (`'²'.isdigit()` is true, `int('²')` raises): a test that guards a number reads `isdecimal()`, the exact set `int()` parses"
+  tags: {law: "13", set: SYMBOLON, principle: Grounded}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      pattern: $X.isdigit()
+    fix: '$X.isdecimal()'
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "ok = text.isdecimal()\n"
+    invalid:
+      - "month = int(text) if text.isdigit() else None\n"
+      - "digits = [c for c in text if c.isdigit()]\n"
+    fixed:
+      - code: "month = int(text) if text.isdigit() else None\n"
+        expect: "month = int(text) if text.isdecimal() else None\n"

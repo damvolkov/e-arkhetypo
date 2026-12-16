@@ -1,0 +1,117 @@
+name = "eager"
+version = "0.5.0"
+description = "The EAGER law for Python: the house's taxonomy, diction, contracts, banks and natures, as rules"
+require-cases = true
+
+### The house's named sets: a rule or a prose tagged with any other is refused at load. KATOPTRON (trees cut by the
+### entity they serve) and GENOS (trees cut by a closed list of categories) name the two tree patterns.
+sets = [
+    "OST", "NATURES", "LEXIS", "BANKS", "SYMBOLON", "KAIROS", "METRON", "ELENCHOS", "ERGON", "ALETHEIA",
+    "PHRONESIS", "HOROS", "KANON", "TRIAD", "KATOPTRON", "GENOS",
+]
+
+##### PROSE #####
+
+[[prose]]
+tags = {law = "1", set = "OST", principle = "Rooted"}
+text = "one word per concept per context: whether two names mean one concept is judgment no engine reads; how long an entity or its parts may grow before they are split is measured (stratify.*), against defaults a project tunes in law.toml: an entity past 500 lines or 3 companions becomes a package (the fix moves the module and its imports), a models or nodes file past 16 classes or 500 lines becomes a folder of one unit a file"
+
+[[prose]]
+tags = {law = "2", set = "METRON", principle = "Economical"}
+text = "the complexity of an algorithm is read off its shape only where a shape names it: pop(0), sorted()[0], list()[0], sum over lists, len(list(x)), a literal += in a loop and membership in a list built or typed as one inside a loop are checked; a list that reaches a membership test through a name the function neither builds nor annotates, and the real size of n, are not in the tree"
+
+[[prose]]
+tags = {law = "3", set = "LEXIS", principle = "Economical"}
+text = "where a stream must materialize is a boundary decision, said in its reason, never read off the tree; only a list fed straight to the consumer that wanted the stream (sum, min, max, any, all, set, sorted over a list or list()) is checked"
+
+[[prose]]
+tags = {law = "4", set = "SYMBOLON", principle = "Asynchronous"}
+text = "whether every resource has a scope and cancellation is respected at run time needs the program running"
+
+[[prose]]
+tags = {law = "5", set = "LEXIS", principle = "Expressive"}
+text = "which level of the dispatch hierarchy fits a decision is design judgment; only the banned forms are checked"
+
+[[prose]]
+tags = {law = "6", set = "METRON", principle = "Economical"}
+text = "surveying the state of the art before code happens before the code exists: nothing in the tree records it"
+
+[[prose]]
+tags = {law = "7", set = "LEXIS", principle = "Expressive"}
+text = "whether an expression reads better than the statement it replaces is taste no engine measures"
+
+[[prose]]
+tags = {law = "8", set = "LEXIS", principle = "Expressive"}
+text = "which dunder or descriptor a behaviour belongs in is judgment over the object model, not a shape; only a method that carries the name of a dunder's job (to_str, equals, is_empty, get_item, hash_code, compare_to) is checked"
+
+[[prose]]
+tags = {law = "9", set = "SYMBOLON", principle = "Expressive"}
+text = "which pattern a piece of logic calls for, named before improvising, is design judgment, and which protocol of a ports module is the capability's port is not readable from its name; only ports as Protocols, and a Protocol of a ports module ending in Port, are checked"
+
+[[prose]]
+tags = {law = "10", set = "PHRONESIS", principle = "Economical"}
+text = "whether a module nothing imports is dead or a door no entry names is read, never inferred; dead privates have no rule yet, and a seam with one implementation has none that holds: a port is met by shape and no provider inherits it (3 of 60 ports of the corpora have an explicit subclass), so no tree counts its implementers"
+
+[[prose]]
+tags = {law = "11", set = "ELENCHOS", principle = "Grounded"}
+text = "test-first order, modularity and a migration path are a way of working the finished tree does not show; that the tests mirror the source tree is checked one way: a unit or integration test file with no module at its path is a finding, and a module with no test is not (declaration-only modules owe none, which no tree shows); a test whose first folder is no package of src, and a parity test at the root of its tier, are let through"
+
+[[prose]]
+tags = {law = "12", set = "METRON", principle = "Economical"}
+text = "the reach order is settled by a benchmark between rivals, a measure outside the tree"
+
+[[prose]]
+tags = {law = "13", set = "SYMBOLON", principle = "Grounded"}
+text = "whether a state is truly unrepresentable, or a Protocol the right contract, is a proof about the domain"
+
+[[prose]]
+tags = {law = "14", set = "KAIROS", principle = "Asynchronous"}
+text = "bounded fan-out and the absence of orphan tasks hold at run time; only their syntactic signs are checked (an unbounded queue, a nested wait_for), and a gather over many items is not one: whether a semaphore bounds it is dataflow; blocking calls in an async function, a swallowed CancelledError that awaits and never raises, and a yield inside a TaskGroup or a timeout are checked, a task cancelled by its owner and awaited being the one idiom let through"
+
+[[prose]]
+tags = {law = "15", set = "ALETHEIA", principle = "Grounded"}
+text = "reasoning in distributions, priors and updates is a habit of thought no syntax shows"
+
+[[prose]]
+tags = {law = "16", set = "BANKS", principle = "Expressive"}
+text = "whether a log event carries the right fields and config is read only at the root is a reading of intent"
+
+[[prose]]
+tags = {law = "17", principle = "Economical"}
+text = "noticing a task seen twice is memory of the work across sessions, never a property of one tree"
+
+[[prose]]
+tags = {law = "18", set = "LEXIS", principle = "Expressive"}
+text = "whether a construct is ceremony the language already dissolves is judgment; only an ABC where a port's Protocol fits is checked"
+
+[[prose]]
+tags = {law = "19", set = "KAIROS", principle = "Asynchronous"}
+text = "whether a cache belongs in the process or in a plane below is a judgment of the system; only @cache and @lru_cache on a method, which pin the instance, are checked"
+
+[[prose]]
+tags = {law = "20", set = "KAIROS", principle = "Asynchronous"}
+text = "a producer importing its consumer needs what nobody declares: which modules produce and which consume (the house has no folder for either, and an event bus names only the port a producer holds) and a graph aspect that judges an edge between two named sets, where the graph engine has cycle and orphan only; tach holds that boundary where a project declares its modules"
+
+[[prose]]
+tags = {law = "21", set = "KANON", principle = "Grounded"}
+text = "turning every checkable law into a gate is the meta-law this catalogue serves; it judges no file"
+
+[[prose]]
+tags = {law = "22", set = "OST", principle = "Rooted"}
+text = "that each typed branch of `state/` names only modules that exist in the layer it stands for is read statically (ost.state-mirrors-layer, ost.state-mirrors-providers, ost.state-mirrors-process); that one object is held at one path, that no node sits outside the package its path names and that the root is sealed need the program running; a module with no attribute is no finding, for a module is no singleton by being there; a domain's display order lives on its model, an `order` ClassVar checked at class creation, never in a separate form declaration — which declaration orders a domain is design"
+
+[[prose]]
+tags = {law = "23", set = "NATURES", principle = "Rooted"}
+text = "which nature a module is, and whether it copies to another project untouched, is a judgment of its role; only where an entity sits, its name, its lifecycle, its spec, the cycles of its imports, a concretion imported outside the composition root and the third-party packages the house refuses are checked; the third-party packages a project declares are not: tach reads only [project.dependencies], by distribution name, never an extra, a group or the import name against it (yaml for pyyaml), and on five projects 42 of 502 undeclared-import findings and 1 of 35 unused-package findings were true, so both rules were dropped until a check reads the venv's metadata"
+
+[[prose]]
+tags = {law = "24", set = "METRON", principle = "Grounded"}
+text = "no rule yet: metric (a fenced benchmark behind every dependency)"
+
+[[prose]]
+tags = {law = "25", set = "ERGON", principle = "Grounded"}
+text = "a hand-written CHANGELOG.md is a fact of the diff, held by the prek gate taxis ships (CHANGELOG_FOLD); the branch's fragment lives in .ergon/changelog of the main working copy, ignored by version control and outside the tree this tool reads: no rule of the tree says either"
+
+[[prose]]
+tags = {law = "26", set = "BANKS", principle = "Expressive"}
+text = "whether a literal means something is semantic; only literals of known shapes are caught inline, and a key assembled in an f-string is read by the name it is bound to (key, cache_key); a docstring that reaches a model's tool schema is text a model reads living in code — a StrEnum or a model used as a tool argument takes its description from a bank, never from its docstring — and whether a class reaches a tool's schema is read from its use across files, which no rule follows yet"

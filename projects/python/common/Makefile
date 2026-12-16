@@ -12,13 +12,15 @@ GRAY    := \033[0;90m
 
 SHELL := bash
 
+CATALOG   ?= .law/catalog
+LAW_TEST  ?= 0.13.1
 TESTARGS  ?= -m "not slow and not integration"   ## wall-clock benchmarks and real-service tests leave the gate: make test TESTARGS="-m slow", make integration
 .DEFAULT_GOAL := help
 MAKEFLAGS += --no-print-directory
 export PYTHONPATH := $(CURDIR)/src
 
 ##### TARGETS #####
-.PHONY: help install sync lock lint type arch validate seal harden hooks test integration cov offline docs docs-build check ci release ci-vars clean law
+.PHONY: help install sync lock lint type arch validate seal harden hooks catalog-seal catalog-check catalog-test test integration cov offline docs docs-build check ci release ci-vars clean law
 
 help:
 	@printf "$(BOLD)$(CYAN)$(PROJECT)$(RESET) $(GRAY)· uv · ruff · ty · tach · pytest · zensical — the python infra blueprint of every e-stack system$(RESET)\n\n"
@@ -59,6 +61,17 @@ harden: ## zizmor audit of GitHub Actions workflows (templates assemble them at 
 law: ## the house laws no tool names (e-law, catalog eager) [P=paths]
 	@uv run law check $(P)
 
+catalog-seal: ## rewrite the base's seal, .law/catalog/eager/SHA256SUMS: the base's maintainers run it after an edit
+	@cd $(CATALOG)/eager && find . -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+
+catalog-check: ## offline: the base matches its seal, file for file; warns of a project's own rules in .law/catalog/local
+	@cd $(CATALOG)/eager && sha256sum --quiet --strict -c SHA256SUMS && diff <(find . -type f ! -name SHA256SUMS | LC_ALL=C sort) <(awk '{print $$2}' SHA256SUMS)
+	@ids=$$(grep -hoE '^- id: .+' $(CATALOG)/local/rules/*.yml 2>/dev/null | sed 's/^- id: //'); \
+	[ -z "$$ids" ] || printf "$(BOLD)WARNING$(RESET) a project's own rule: reverse it into e-arkhetypo common's eager and findr-lib's findr, then re-land: %s\n" "$$ids"
+
+catalog-test: ## the base proves itself, every rule against its own cases, by the e-law that reads it ($(LAW_TEST)), not common's pin
+	@uvx --from 'e-law[python]==$(LAW_TEST)' law test --catalog $(CATALOG)/eager
+
 hooks: ## run all prek hooks on every file (ruff, ty, tach, zizmor, gitleaks)
 	@uv run prek run --all-files
 
@@ -93,8 +106,8 @@ docs-build: ## strict docs build to site/
 	@uv run zensical build --strict
 
 # — aggregate —
-check: lint type arch validate law seal test ## fast local gate: lint + type + arch + validate + law + test
-ci: lint type arch validate law seal harden docs-build cov ## full pipeline: every gate CI runs, in one command
+check: lint type arch validate law seal catalog-check test ## fast local gate: lint + type + arch + validate + law + test
+ci: lint type arch validate law seal catalog-check catalog-test harden docs-build cov ## full pipeline: every gate CI runs, in one command
 
 # — release —
 release: ## cut a GitHub release via the release workflow [args: patch|minor|major]

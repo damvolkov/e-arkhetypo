@@ -1,0 +1,589 @@
+- id: banks.settings-case
+  formerly: [settings-case]
+  message: "a setting is named as its environment variable: in CAPITALS"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/*/infra/config/**/*.py", "src/*/infra/settings.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: assignment
+      inside:
+        kind: expression_statement
+        inside:
+          kind: block
+          inside: {kind: class_definition, has: {field: superclasses, regex: 'Settings'}}
+      all:
+        - has: {field: type, kind: type}
+        - has:
+            field: left
+            kind: identifier
+            not: {regex: '^(model_config|[A-Z][A-Z0-9_]*)$'}
+  fix: {safety: none, reason: "renaming a setting renames its environment variable, and every deployment that sets it"}
+  cases:
+    valid:
+      - "class S(BaseSettings):\n    APP_ENV: str = 'dev'\n    model_config = SettingsConfigDict()\n"
+      - "class AgentTier(BaseModel):\n    api_base: str | None = None\n"
+    invalid:
+      - "class S(BaseSettings):\n    app_env: str = 'dev'\n"
+      - "class SecretsEnv(SettingsBase):\n    app_env: str = 'dev'\n"
+
+- id: banks.env-declared
+  message: "a dotenv key names a declared setting and sits under a `##### NAME #####` section; what something else reads sits under a `(foreign)` one"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/*/infra/config/**/*.py", "src/*/infra/settings.py"]
+  severity: error
+  check: {engine: dotenv}
+  fix: {safety: none, reason: "a key that names no setting is a typo or a setting renamed, and only its author knows which; either way the application runs without the value"}
+  cases:
+    valid:
+      - files:
+          src/pkg/infra/settings.py: "class Settings(BaseSettings):\n    APP_ENV: str = 'dev'\n    DECISION_MODEL_API_KEY: str | None = None\n"
+          .env.example: "##### APP #####\n### prose is no key=\nAPP_ENV=dev\n#DECISION_MODEL_API_KEY=\n"
+      - files:
+          src/pkg/infra/config/db.py: "class DbSettings(BaseSettings):\n    model_config = SettingsConfigDict(env_prefix='DB_')\n    HOST: str = 'x'\n    TOKEN: str = Field('t', validation_alias='SECRET_TOKEN')\n"
+          .env.example: "##### DB #####\nDB_HOST=x\nSECRET_TOKEN=y\n"
+      - files:
+          src/pkg/infra/settings.py: "class Settings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env.example: "##### APP #####\nAPP_ENV=dev\n##### MARVIN TEST (foreign) #####\nPOSTGRES_PASSWORD=x\n"
+      - files:
+          src/pkg/infra/config/tier.py: "class Tier(BaseModel):\n    NAME: str\n"
+          .env.example: "ANYTHING=1\n"
+    invalid:
+      - files:
+          src/pkg/infra/settings.py: "class Settings(BaseSettings):\n    DECISION_MODEL_API_KEY: str | None = None\n"
+          .env.example: "##### APP #####\n#DECISION_API_KEY=\n"
+      - files:
+          src/pkg/infra/settings.py: "class Settings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env.example: "APP_ENV=dev\n"
+      - files:
+          src/pkg/infra/settings.py: "class Settings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env.example: "##### APP #####\nAPP_ENV=dev\n##### MARVIN TEST (foreign) #####\nPOSTGRES_PASSWORD=x\n##### BACK #####\nOTHER=1\n"
+      - files:
+          src/pkg/infra/settings.py: "class Settings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env: "##### APP #####\nAPP_ENVV=dev\n"
+
+- id: banks.env-clustered
+  message: "a dotenv file is the settings tree: each section is `##### CLUSTER #####`, the settings cluster that declares its keys (the file's stem under `config/`, in capitals), or `##### NAME (foreign) #####`; a key sits under the cluster that declares it; no line is anything but the file's first comment, a section, a key (commented or not) or blank — a key's documentation is its setting's description"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/*/infra/config/**/*.py", "src/*/infra/settings.py"]
+  severity: error
+  check: {engine: dotenv, clusters: true}
+  fix: {safety: none, reason: "moving a key or a line between sections is a reading of what declares it, and a removed comment may hold what its setting's description lacks"}
+  cases:
+    valid:
+      - files:
+          src/pkg/infra/config/infra.py: "class InfraSettings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          src/pkg/infra/config/providers.py: "class ProvidersSettings(BaseSettings):\n    DB_URL: str = 'x'\n"
+          .env.example: "# pkg — copy to .env\n\n##### INFRA #####\nAPP_ENV=dev\n\n##### PROVIDERS #####\n# DB_URL=postgres://x\n\n##### STACK (foreign) #####\nPOSTGRES_PASSWORD=x\n"
+      - files:
+          src/pkg/infra/config/logic/memory.py: "class MemorySettings(BaseSettings):\n    RECALL_TTL: int = 1\n"
+          .env: "##### LOGIC #####\nRECALL_TTL=2\n"
+    invalid:
+      - files:
+          src/pkg/infra/config/infra.py: "class InfraSettings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          src/pkg/infra/config/providers.py: "class ProvidersSettings(BaseSettings):\n    DB_URL: str = 'x'\n"
+          .env.example: "##### INFRA #####\nAPP_ENV=dev\nDB_URL=x\n"
+      - files:
+          src/pkg/infra/config/infra.py: "class InfraSettings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env.example: "##### INFRA #####\n### APP — local | test | prod\nAPP_ENV=dev\n"
+      - files:
+          src/pkg/infra/config/infra.py: "class InfraSettings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env.example: "##### APP — where it listens #####\nAPP_ENV=dev\n"
+      - files:
+          src/pkg/infra/config/infra.py: "class InfraSettings(BaseSettings):\n    APP_ENV: str = 'dev'\n"
+          .env.example: "# first\n# second comment\n##### INFRA #####\nAPP_ENV=dev\n"
+
+- id: banks.logger-singleton
+  formerly: [logger-singleton]
+  message: "one logger: import `logger` from infra/logger; a structlog logger built at a call site escapes the singleton (its setup, its redact stage, its tracer hook)"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py"]
+    exclude: ["**/infra/logger.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: call
+      has: {field: function, regex: '^(structlog\.)?get_logger$'}
+  fix: {safety: none, reason: "a named logger may carry bound context, and the singleton's import path is the project's own"}
+  cases:
+    valid:
+      - 'logger.info("graph.built")'
+      - path: src/pkg/systems/kanon/infra/logger.py
+        code: "import structlog\n\nlogger = structlog.get_logger('kanon')\n"
+    invalid:
+      - 'structlog.get_logger("app").info("graph.built")'
+      - "get_logger().warning('x')"
+
+- id: banks.settings-root-only
+  formerly: [settings-root-only]
+  message: "settings are read by the doors and the composition root alone (api/, cli, __main__, main, runtime/, lifespan); below them a value is handed down, typed"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py"]
+    exclude: ["src/*/api/**", "src/*/cli/**", "src/*/cli.py", "src/*/main.py", "src/*/__main__.py", "src/**/runtime/**", "src/**/lifespan.py", "src/*/infra/settings.py", "src/*/infra/config/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: import_from_statement
+          has: {field: module_name, regex: '^\w+\.infra\.settings$'}
+        - kind: import_from_statement
+          regex: '^from \w+\.infra import .*\bsettings\b'
+        - kind: import_statement
+          regex: '^import \w+\.infra\.settings\b'
+  fix: {safety: none, reason: "the value has to be threaded from the root through every constructor down to the reader"}
+  cases:
+    valid:
+      - "from pkg.infra.config.base import Env"
+      - "from pkg.infra.state import InfraState"
+      - path: src/pkg/cli.py
+        code: "from pkg.infra.settings import settings as st\n"
+      - path: src/pkg/__main__.py
+        code: "from pkg.infra.settings import settings as st\n"
+      - path: src/pkg/harness/runtime/deps.py
+        code: "from pkg.infra.settings import settings as st\n"
+      - path: src/pkg/harness/runtime/lifespan.py
+        code: "from pkg.infra.settings import settings as st\n"
+    invalid:
+      - "from pkg.infra.settings import settings as st"
+      - "from pkg.infra import settings"
+      - "import pkg.infra.settings"
+
+- id: banks.file-parents
+  formerly: [file-parents]
+  message: "never a path read from below: a location is absolute and given (the environment, a setting, the event) or anchored once at the root (`Path(sys.prefix).parent`), never derived from the module's own file"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - pattern: Path(__file__).parent
+        - pattern: Path(__file__).parents
+        - pattern: Path(__file__).resolve().parent
+        - pattern: Path(__file__).resolve().parents
+        - pattern: pathlib.Path(__file__).parent
+        - pattern: pathlib.Path(__file__).parents
+  fix: {safety: none, reason: "where the location comes from — a setting, the environment, the root anchor — is the author's to give"}
+  cases:
+    valid:
+      - "ROOT: Final = Path(sys.prefix).parent"
+      - "here = Path(os.environ['CLAUDE_PROJECT_DIR'])"
+    invalid:
+      - "ROOT = Path(__file__).resolve().parents[2]"
+      - "HERE = Path(__file__).parent / 'data'"
+      - "x = pathlib.Path(__file__).parents[1]"
+
+- id: banks.no-inline-sql
+  formerly: [bank-sql-inline]
+  message: "SQL or SPARQL outside its bank: a statement is a member of the consumer's statement enum (query.py), with its description and parameter types"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["**/*.py"]
+    exclude: ["tests/**", "**/tests/**", "**/query.py", "**/queries.py", "**/migrations/**", "**/bank.py", "**/bank/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: concatenated_string
+        - kind: string
+          not: {inside: {kind: concatenated_string}}
+      regex: '(?s)^[rbuRBUfF]*["'']+\s*(SELECT\s+(\d|.+[\s"'']FROM\s)|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s|CREATE\s+(TABLE|INDEX|SCHEMA|EXTENSION)\b|ALTER\s+TABLE\s|DROP\s+(TABLE|SCHEMA|INDEX)\b|TRUNCATE\s|WITH\s+\w+\s+AS\s*\(|PREFIX\s+\w*:\s*<|SELECT\s+(DISTINCT\s+|REDUCED\s+)?[?*$(].*?\{|CONSTRUCT\s*\{|DESCRIBE\s+[?<]|ASK\s*\{|INSERT\s+DATA\s*\{|DELETE\s+(DATA|WHERE)\s*\{)'
+  fix: {safety: none, reason: "the member's name, description and parameter types are written by hand, and an f-string has to become parameters"}
+  cases:
+    valid:
+      - path: src/pkg/engines/catalog/bank.py
+        code: "class CatalogStatement(StrEnum):\n    EDITIONS = \"SELECT id FROM editions WHERE active\"\n"
+      - "label = 'select a plan'"
+      - "x = 'SELECT is a keyword'"
+    invalid:
+      - "q = 'SELECT 1'"
+      - "q = 'PREFIX ex: <http://example.org/> SELECT ?s WHERE { ?s ex:p ?o }'"
+      - "q = 'CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }'"
+      - "q = (\n    'ASK { ?s ?p ?o '\n    '}'\n)\n"
+      - "q = f'DELETE FROM t WHERE id = {i}'"
+      - "q = (\n    'SELECT a '\n    'FROM t'\n)\n"
+
+- id: banks.no-prose-pattern
+  formerly: [bank-prose-pattern]
+  message: "a pattern over human language inline: it is a member of a rule bank keyed by (label, language), with its description, hits and misses"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["**/*.py"]
+    exclude: ["tests/**", "**/tests/**", "**/bank.py", "**/bank/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - pattern: re.$F($PAT)
+        - pattern: re.$F($PAT, $$$)
+      not: {regex: '/'}
+    constraints:
+      F: {regex: '^(compile|search|match|fullmatch|findall|finditer|sub|split)$'}
+      PAT:
+        all:
+          - regex: '(?is).*?([^\W\d_]{4,}[^|]*\|){2,}'
+          - not: {regex: '(SELECT|WHERE|PREFIX|CONSTRUCT|DESCRIBE|OPTIONAL|FILTER)'}
+  fix: {safety: none, reason: "the bank member needs its label, language, hits and misses, which the pattern does not carry"}
+  cases:
+    valid:
+      - "SLOT = re.compile(r'\\{(\\w+)\\}')"
+      - "PROJECTION = re.compile(r'\\bSELECT\\s+(?:DISTINCT\\s+|REDUCED\\s+)?(.*?)(?:\\bWHERE\\b|\\{)', re.IGNORECASE | re.DOTALL)"
+      - "SKIP = re.compile(r'(?:^|/)(?:tests?/resources|fixtures?|vendor)|node_modules|site-packages')"
+    invalid:
+      - "HELLO = re.compile(r'hola|buenas|saludos', re.I)"
+      - "found = re.search(r'\\bseguro\\s+de\\s+vida|salud|decesos', text)"
+      - "ABSOLUTE = re.compile(r'\\b(MUST|NEVER|ALWAYS|FORBIDDEN)\\b')"
+
+- id: banks.no-prose-literal
+  formerly: [bank-prose-literal]
+  message: "a prompt or prose written in code: it lives in a versioned bank (an agent file, a text table per language)"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["**/*.py"]
+    exclude: ["tests/**", "**/tests/**", "**/bank.py", "**/bank/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: assignment
+      has:
+        field: right
+        regex: '^\(?\s*[rbu]*["''](?:[''"]?[^\s"'']+(?:''\w[^\s"'']*)*[''"]?(?:\s+|\s*["'']\s*[rbu]*["'']\s*)){40,}'
+      not:
+        any:
+          - inside: {kind: class_definition, has: {field: superclasses, regex: 'Enum'}, stopBy: end}
+          - has: {field: right, regex: '^\(?\s*[rbu]*["'']\s*\|'}
+          - has: {field: right, regex: '(?s)^\(?\s*[rbu]*["'']+\s*(PREFIX\s+\w*:\s*<|SELECT\s+(DISTINCT\s+|REDUCED\s+)?[?*$(].*?\{|CONSTRUCT\s*\{|DESCRIBE\s+[?<]|ASK\s*\{|INSERT\s+DATA\s*\{|DELETE\s+(DATA|WHERE)\s*\{)'}
+  fix: {safety: none, reason: "the bank, its language key and its version are the project's to choose"}
+  cases:
+    valid:
+      - "LABEL = 'a short line'"
+      - "EVIDENCE = 'PREFIX ex: <http://example.org/> SELECT ?s ?p ?o WHERE { ?s ?p ?o . ?s ex:kind ex:Thing . ?s ex:name ?n . ?s ex:made ?m . ?m ex:by ?b . ?b ex:name ?bn . ?s ex:part ?q . ?q ex:name ?qn . ?q ex:kind ex:Part . ?q ex:of ?s . ?s ex:seen ?w . ?w ex:at ?t . }'"
+      - "TOUCHED = (\n    'CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o . ?s ex:kind ex:Thing . ?s ex:name ?n . ?s ex:made ?m . ?m ex:by ?b . '\n    '?b ex:name ?bn . ?s ex:part ?q . ?q ex:name ?qn . ?q ex:kind ex:Part . ?q ex:of ?s . ?s ex:seen ?w . ?w ex:at ?t . }'\n)\n"
+      - "class Query(Base, Enum):\n    PROMPT = 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word'\n"
+      - "ARGV = ('env', '-i', 'a=b', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word', 'word')"
+      - "TABLE = '| Lens | Findings | Candidates | Proposals | Causes | Open | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z | a | b | c | d | e | f | g | h | i |'"
+    invalid:
+      - "PROMPT = 'it\\'s the door\\'s word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word'"
+      - "PROMPT = \"the API's door says 'hello' word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word\""
+      - "PROMPT = 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word'"
+      - "PROMPT = (\n    'word word word word word word word word word word word word word word word word word word word '\n    'word word word word word word word word word word word word word word word word word word word word word word '\n)\n"
+
+- id: banks.port-takes-bank-type
+  formerly: [bank-port-takes-text]
+  message: "a need port that admits a raw string for a statement or a command: it takes the bank's member type (a capability port of ports/ carries the generic `query: str`)"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["**/*.py"]
+    exclude: ["tests/**", "**/tests/**", "**/ports/**"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: function_definition
+      inside:
+        kind: class_definition
+        stopBy: end
+        has: {field: superclasses, regex: '\bProtocol\b'}
+      has:
+        field: parameters
+        has:
+          any: [{kind: typed_parameter}, {kind: typed_default_parameter}]
+          all:
+            - has: {kind: identifier, regex: '^(sql|statement|query|cmd|command)$'}
+            - has: {field: type, regex: '^str$'}
+  fix: {safety: none, reason: "the bank type may not exist yet, and every provider and caller of the port changes with the signature"}
+  cases:
+    valid:
+      - "class DatabasePort(Protocol):\n    async def fetch(self, query: Query) -> list[Row]: ...\n"
+      - "class Client:\n    def run(self, sql: str) -> None: ...\n"
+      - path: src/pkg/ports/database.py
+        code: "class DatabasePort(Protocol):\n    async def fetch(self, query: str) -> list[Row]: ...\n"
+    invalid:
+      - "class DatabasePort(Protocol):\n    async def fetch(self, sql: str) -> list[Row]: ...\n"
+
+- id: banks.literalstring-cast
+  formerly: [bank-literalstring-cast]
+  message: "a cast to LiteralString defeats the statement bank: allowed once, where a statement arrives as data: register an exception"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["**/*.py"]
+    exclude: ["tests/**", "**/tests/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - pattern: cast("LiteralString", $$$)
+        - pattern: cast(LiteralString, $$$)
+        - pattern: typing.cast(LiteralString, $$$)
+  fix: {safety: none, reason: "the text being cast is data, and only a bank member or a marked exception can stand in for it"}
+  cases:
+    valid:
+      - "sql = Query(text, 'migration')"
+    invalid:
+      - "sql = cast(LiteralString, text)"
+      - "sql = typing.cast(LiteralString, text)"
+
+- id: banks.no-text-in-code
+  formerly: [text-in-code]
+  message: "no text a model reads or a person hears lives in Python: it is a member of a semantic bank, keyed by language and versioned"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/*/logic/**/*.py", "src/*/models/**/*.py"]
+    exclude: ["**/query.py", "**/queries.py", "**/bank.py", "**/bank/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: concatenated_string
+        - kind: string
+          not: {inside: {kind: concatenated_string}}
+      not: {inside: {kind: expression_statement}}
+      regex: '(?s)^.{122,}$|[.!?]\s+[A-Z¿¡]'
+  fix: {safety: none, reason: "the harness file, its key and its loader are the author's to name"}
+  cases:
+    valid:
+      - "def f():\n    \"\"\"A docstring may say as much as it needs. It is documentation.\"\"\"\n"
+      - "label = 'on_topic'"
+      - path: src/pkg/models/bank/query.py
+        code: "SELECT_ALL = 'SELECT id, name, email, created_at FROM users WHERE active = true AND deleted_at IS NULL ORDER BY name ASC LIMIT 100 OFFSET 0'"
+    invalid:
+      - "INSTRUCTION = 'Classify the message. Answer with the label only.'"
+      - "msg = f'`{tool}` is not available now: {why}. Do not call it again in this turn.'"
+
+- id: banks.no-regex-in-logic
+  formerly: [regex-in-logic]
+  message: "no regular expressions in the logic: a format's live in ops/, an intent's live nowhere — a model reads intent"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    exclude: ["**/bank.py", "**/bank/**"]
+    include: ["src/*/logic/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: import_statement
+          regex: '^import re\b'
+        - kind: import_from_statement
+          has: {field: module_name, regex: '^re$'}
+  fix: {safety: none, reason: "whether the expression reads a format or an intent decides if it moves to ops/ or is replaced by a model"}
+  cases:
+    valid:
+      - "import msgspec"
+    invalid:
+      - "import re"
+      - "from re import compile"
+
+- id: banks.no-hand-prompt
+  formerly: [prompt-by-hand]
+  message: "a model is never called with a hand-written prompt: it comes from the harness, through a PromptSpec"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/*/logic/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - pattern: $O.classify($P, $$$)
+        - pattern: $O.invoke($P, $$$)
+        - pattern: $O.ainvoke($P, $$$)
+    constraints:
+      P:
+        any:
+          - regex: '^[A-Z][A-Z0-9_]*$'
+          - kind: string
+          - kind: concatenated_string
+  fix: {safety: none, reason: "the prompt moves to a harness file and a PromptSpec the author writes"}
+  cases:
+    valid:
+      - "state = await graph.ainvoke({'messages': messages}, config)"
+    invalid:
+      - "label = await self._classifier.classify(INSTRUCTION, text, labels, config)"
+      - "reply = await model.ainvoke('Say hello to the customer', config)"
+
+- id: banks.no-print
+  message: "never `print`: a structured log event"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  severity: error
+  check: {engine: ruff, code: T201}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "logger.info('ready')\n"
+    invalid:
+      - "print('ready')\n"
+    fixed:
+      - code: "print('ready')\nsize = 1\n"
+        expect: "size = 1\n"
+
+- id: banks.event-not-fstring
+  message: "a log event is a name and its fields, never an f-string"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  severity: error
+  check: {engine: ruff, code: G004}
+  fix: {safety: none, reason: "ruff 0.17.6 preview rewrites f\"hello {name}\" to \"hello %s\", name: a %-argument, never the event and its fields (name=name); which words are the event and which are the fields is the author's naming"}
+  cases:
+    valid:
+      - "import logging\n\nlogger = logging.getLogger(__name__)\n\n\ndef run(name: str) -> None:\n    logger.info('hello', extra={'name': name})\n"
+    invalid:
+      - "import logging\n\nlogger = logging.getLogger(__name__)\n\n\ndef run(name: str) -> None:\n    logger.info(f'hello {name}')\n"
+
+- id: banks.no-os-environ
+  message: "config is read once, at the composition root, through pydantic-settings: never `os.environ` or `os.getenv`"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: attribute
+          regex: '^os\.(environ|getenv)$'
+          not:
+            inside:
+              any:
+                - kind: argument_list
+                - kind: keyword_argument
+                - kind: dictionary_splat
+                - {kind: binary_operator, regex: '^os\.environ\s*\||\|\s*os\.environ$'}
+        - kind: import_from_statement
+          regex: '^from os import .*\b(environ|getenv)\b'
+  fix: {safety: none, reason: "the setting that replaces the environment read, and where it is declared, is the author's"}
+  cases:
+    valid:
+      - path: src/pkg/infra/config.py
+        code: "import os\n\nhome = os.path.expanduser('~')\n"
+      - path: src/pkg/runtime/deps.py
+        code: "import os\n\nprovider = HouseProvider(os.environ)\nagent = Agent(environ=os.environ)\nshell = Shell({**os.environ, 'A': '1'})\n"
+      - path: src/pkg/adapters/workspace.py
+        code: "import asyncio\nimport os\n\nasync def run():\n    return await asyncio.create_subprocess_exec('git', env=os.environ | {'GIT_TERMINAL_PROMPT': '0'})\n"
+      - path: src/pkg/adapters/workspace.py
+        code: "import os\n\nenv = {'A': '1'} | os.environ\n"
+    invalid:
+      - path: src/pkg/api/routes.py
+        code: "import os\n\nhome = os.environ['HOME']\n"
+      - path: src/pkg/api/routes.py
+        code: "import os\n\nhome = os.getenv('HOME')\n"
+      - path: src/pkg/api/routes.py
+        code: "import os\n\nsearch = os.environ.get('PATH', '')\n"
+      - path: src/pkg/api/routes.py
+        code: "from os import environ\n"
+
+- id: banks.no-stdlib-logging
+  message: "one logger: `logger` of infra/logger, structlog's; never the standard library's `logging`"
+  tags: {law: "16", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py"]
+    exclude: ["src/*/infra/logger.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: attribute
+          regex: '^logging\.(getLogger|basicConfig|handlers|\w*Handler)$'
+        - kind: import_from_statement
+          regex: '^from logging(\.\w+)* import .*\b(getLogger|basicConfig|\w*Handler)\b'
+        - kind: import_statement
+          regex: '^import logging\.\w+'
+  fix: {safety: none, reason: "the event name and its fields replace the message string, and only the author knows them"}
+  cases:
+    valid:
+      - path: src/pkg/api/routes.py
+        code: "from pkg.infra.logger import logger\n\nlogger.info('route.served')\n"
+      - path: src/pkg/infra/logger.py
+        code: "import logging\n\nroot = logging.getLogger()\n"
+      - path: src/pkg/runtime/lifespan.py
+        code: "import logging\n\nlevel = logging.INFO\nname = logging.getLevelName(level)\n"
+      - path: src/pkg/runtime/lifespan.py
+        code: "from logging import INFO\n"
+    invalid:
+      - path: src/pkg/api/routes.py
+        code: "import logging\n\nlog = logging.getLogger(__name__)\n"
+      - path: src/pkg/api/routes.py
+        code: "import logging\n\nlogging.basicConfig(level=logging.INFO)\n"
+      - path: src/pkg/api/routes.py
+        code: "import logging\n\nsink = logging.StreamHandler()\n"
+      - path: src/pkg/api/routes.py
+        code: "import logging.handlers\n"
+      - path: src/pkg/api/routes.py
+        code: "from logging import getLogger\n"
+
+- id: banks.no-inline-key
+  message: "a key's format belongs to the type it identifies: a method of it, `Kind.REFUSAL.key(turn)`, never an f-string assembled where the key is used"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: string
+      all:
+        - has: {kind: interpolation}
+        - has: {kind: string_content}
+        - any:
+            - inside: {kind: assignment, has: {field: left, regex: '(^|[._])key$'}}
+            - inside: {kind: keyword_argument, has: {field: name, regex: '(^|_)key$'}}
+  fix: {safety: none, reason: "which type the key identifies, and so which type gains the method, is the author's to name"}
+  cases:
+    valid:
+      - "key = Kind.REFUSAL.key(turn)"
+      - "label = f'{prefix}-{turn}'"
+      - "key = prefix"
+      - "key = f'{prefix}'"
+      - "cache.get(key=Kind.REFUSAL.key(turn))"
+    invalid:
+      - "key = f'{prefix}-{turn}'"
+      - "idempotency_key = f'refusal:{thread}:{turn}'"
+      - "self.cache_key: str = f'{self.name}/{path}'"
+      - "cache.get(key=f'user:{user_id}')"
+
+- id: banks.use-library-constant
+  message: "a library's word is imported, never spelled: a status code is `http.HTTPStatus.NOT_FOUND` or the framework's own status constant, and LangGraph's `__start__` and `__end__` are `START` and `END`"
+  tags: {law: "26", set: BANKS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: integer
+          regex: '^[1-5][0-9][0-9]$'
+          any:
+            - inside: {kind: keyword_argument, has: {field: name, regex: '^status(_code)?$'}}
+            - inside: {kind: comparison_operator, has: {any: [{kind: attribute}, {kind: identifier}], regex: '(^|\.)status(_code)?$'}}
+        - kind: string
+          regex: '^["'']__(start|end)__["'']$'
+  fix: {safety: none, reason: "which name of the library's enum a code stands for, and the import it needs, are the author's to pick"}
+  cases:
+    valid:
+      - "raise HTTPException(status_code=HTTPStatus.NOT_FOUND)"
+      - "if response.status_code == HTTPStatus.OK:\n    pass\n"
+      - "retries = 404"
+      - "builder.add_edge(START, 'plan')"
+      - "label = '__init__'"
+    invalid:
+      - "raise HTTPException(status_code=404)"
+      - "if response.status_code == 200:\n    pass\n"
+      - "@router.post('/runs', status_code=201)\ndef create() -> None: ...\n"
+      - "builder.add_edge('__start__', 'plan')"
+      - "builder.add_edge('plan', \"__end__\")"

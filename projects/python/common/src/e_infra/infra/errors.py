@@ -261,6 +261,23 @@ class TokenError(CryptoError):
         self.kind = kind
 
 
+##### STATE #####
+class UnmountedError(CoreError):
+    """A branch of a typed root read before its lifespan mounted it: `branch` names it."""
+
+    def __init__(self, branch: str) -> None:
+        super().__init__(f"the {branch} branch is not mounted: its lifespan has not run")
+        self.branch = branch
+
+
+class SealedError(CoreError, RuntimeError):
+    """A sealed root written to: the graph is built at startup, mutated never. `branch` names the one refused."""
+
+    def __init__(self, branch: str) -> None:
+        super().__init__(f"sealed state: the {branch} branch is mutated never after startup")
+        self.branch = branch
+
+
 ##### SERVICES #####
 class ServiceError(CoreError):
     """A service — the project's own business — refused or failed a decision of its own: its errors hang here."""

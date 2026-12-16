@@ -40,6 +40,7 @@ from e_infra.infra.errors import (
     RefusedError,
     RegistryError,
     ScheduleError,
+    SealedError,
     ServiceError,
     StoreError,
     TelemetryError,
@@ -132,6 +133,7 @@ async def test_errors_everything_descends_from_core(name: str) -> None:
         (LogoError, OpsError),
         (CryptoError, OpsError),
         (TokenError, CryptoError),
+        (SealedError, RuntimeError),
     ],
 )
 async def test_errors_tree_holds(child: type[BaseException], parent: type[BaseException]) -> None:

@@ -5,13 +5,15 @@
 # Anthropic-compatible endpoint (Alibaba Model Studio's Qwen) through NEXTDRAW_PROVIDER=anthropic — see .env.example.
 #
 #   cp .env.example .env
-#   docker compose up -d --wait            # http://127.0.0.1:45860
+#   docker compose build --pull && docker compose up -d --wait            # http://127.0.0.1:45860
 name: nextdraw
 
 services:
 
   nextdraw:
-    image: ghcr.io/dayuanjiang/next-ai-draw-io:latest
+    build:
+      context: .
+    image: nextdraw:local
     container_name: nextdraw
     hostname: nextdraw
     restart: unless-stopped

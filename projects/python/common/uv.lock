@@ -869,7 +869,7 @@ requires-dist = [
     { name = "beartype", specifier = ">=0.22.9" },
     { name = "croniter", specifier = ">=7.0.0" },
     { name = "cryptography", specifier = ">=50.0.2" },
-    { name = "e-serde", specifier = ">=0.6.1" },
+    { name = "e-serde", specifier = ">=0.6.6" },
     { name = "gcloud-aio-storage", specifier = ">=9" },
     { name = "google-genai", specifier = ">=2.31" },
     { name = "joserfc", specifier = ">=1.7.5" },
@@ -972,18 +972,18 @@ python = [
 
 [[package]]
 name = "e-serde"
-version = "0.6.1"
+version = "0.6.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "msgspec" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/62/c5/796e42522656cccbb6b4e971b339949ae007544ca90eb78646f9ad2dae72/e_serde-0.6.1.tar.gz", hash = "sha256:1f2749e55b25b09745164b8e5b52ee936634fcb0ecf225f8339ca2bd5ea6957b", size = 38988, upload-time = "2026-10-02T09:44:57.384Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/a5/fcdfe246f8726c3b55e057ffe15e999614ed1744f15f65df5118f68962ae/e_serde-0.6.6.tar.gz", hash = "sha256:147bbc78a8674c842979da8290f6fbb18c8f17e2dcbf50e09b8e2b82691f1804", size = 39615, upload-time = "2026-11-04T10:02:26.863Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c1/bf/fde06fb373dbc5528af276960db1f047e23f58ce9cb67b35c3aa39855793/e_serde-0.6.1-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:c54ae72694b42132accf97747d587fb45d8f7e37bfea2b474f04d989eee8045e", size = 498515, upload-time = "2026-10-02T09:44:49.198Z" },
-    { url = "https://files.pythonhosted.org/packages/0a/48/d350421730bd7feb15c426e6c58b11bb40a3e5c48382e4d1338740c55acc/e_serde-0.6.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:620cf902f116ee23416e36836e7e41e197c3289c1d780b211cf308281a3cd16b", size = 468526, upload-time = "2026-10-02T09:44:50.632Z" },
-    { url = "https://files.pythonhosted.org/packages/b2/88/b7fce476285eca6f2e1faf18e185f7c2ef8302edc30349f9d52fae2af867/e_serde-0.6.1-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:9567853080a9308330710706b82ca1168020a4a193365a70d53eb67690393ed7", size = 497480, upload-time = "2026-10-02T09:44:52.185Z" },
-    { url = "https://files.pythonhosted.org/packages/37/5d/2c943a79bb9a8562c24f573af73a4707f2c52994d28fc1e15963f3172f8c/e_serde-0.6.1-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:09d65111e06a3cc602e296b6f5ad0f33577e1972333e933d104c08206b4e508c", size = 516843, upload-time = "2026-10-02T09:44:53.762Z" },
-    { url = "https://files.pythonhosted.org/packages/e4/59/72b78cd7bdcf17b8e5bb4040874a454e3d53dd4d5c376ad4118b97a3a5d6/e_serde-0.6.1-cp314-cp314-win_amd64.whl", hash = "sha256:d1532d28245f1d62887740ab73cc7c28212ad40007474bd3218cbe5fb6773afd", size = 424717, upload-time = "2026-10-02T09:44:54.965Z" },
+    { url = "https://files.pythonhosted.org/packages/65/0a/d41ea48a74e9f4568aac8a991215a455e2208f5548abdf6dfec27b317b1f/e_serde-0.6.6-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:c81abd968a00f2ce0016620e50cf2205fa675bab0f30da9eea94efac22b0b4cf", size = 497640, upload-time = "2026-11-04T10:02:19.68Z" },
+    { url = "https://files.pythonhosted.org/packages/49/da/0c338574f7820aaac76883dfaa09a5bed7bc2a644741b98e11cb365c2bcd/e_serde-0.6.6-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:6f6b52ddaeb1709b8e9b5316fa60d78e158e2df9ebf4848cde806dbde10ee051", size = 468625, upload-time = "2026-11-04T10:02:21.574Z" },
+    { url = "https://files.pythonhosted.org/packages/01/62/67385ec0354d2e4da50953ac91e1def44c227375d01552a653bd2752a0e1/e_serde-0.6.6-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:ae5ad2ea600238195981f235646c5d406988e8bfd0bf07de3c37476fc5287f3f", size = 498966, upload-time = "2026-11-04T10:02:22.952Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/34/502a7a38fe81c67c28264b6b58818b9fb7afba142578b26e7a9df41efc6a/e_serde-0.6.6-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:174439550920baeb88daa1f9b4a199c9b457ea7b76e6c17b19ec0d437b2dc68f", size = 517708, upload-time = "2026-11-04T10:02:24.305Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/1f/1ff7c5cce5d79ff8f92e968242462811142b51f87aa5772b3e0247d20f3f/e_serde-0.6.6-cp314-cp314-win_amd64.whl", hash = "sha256:69bb24890eb122aedb2273b02088b113411e8def9fc519ad1569b55ad42c9667", size = 425677, upload-time = "2026-11-04T10:02:25.654Z" },
 ]
 
 [[package]]

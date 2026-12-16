@@ -561,6 +561,20 @@ touches — `stack`, `systems`, `infra`. Lines under `[Unreleased]` are written 
   `cov` at 98.15% with 1446 passed against ParadeDB v0.26.4-pg17 on :45011, the image and port `ci.yml` itself declares;
   `repo-gates`' pinned zizmor 1.30.1 clean over all seven workflows. The toolchain bump needed no code: `graph`'s ty
   diagnostics are the identical 20 at 0.0.104 and 0.0.108 (same rules, same sites), and api 173, cli 88, tui 179 pass.
+- `common`'s `test_full_stack` golden follows `stack/tools/nextdraw`: 37d523e made the provider selectable
+  (`AI_PROVIDER: ${NEXTDRAW_PROVIDER:-custom}`, plus `ANTHROPIC_BASE_URL`/`ANTHROPIC_API_KEY` for Qwen on Alibaba's
+  Anthropic-compatible endpoint) and landed without the snapshot — that drift, not the `e-serde>=0.6.6` floor this
+  branch carries, was the red in CI's `ecosystem` job, the only job that tests anything. `full_stack.json` re-recorded
+  through its own `SNAPSHOT_UPDATE=1` fixture: 51 services before and after, `nextdraw.environment` the only difference
+  (one value widened, two keys added), every other service byte-identical, `name` and `networks` untouched, keys still
+  sorted. The bump itself needed no code: every `eserde` name the five systems call (`load`/`loads`/`dumps`/`adumps`,
+  `Format`, `CodecError`, `LoadError`) is present at 0.6.6 with the same `format=`/`type=`/`dec_hook=` signatures.
+  Evidence: `make -C projects/python/common ci` green — ruff 0.17.6 check and format (210 files), ty 1.0.0, tach 0.35.3,
+  validate-pyproject, e-law, zizmor 1.33.1 (no findings, 5 suppressed), zensical 0.1.3 `build --strict`, and `cov` at
+  98.21% with 1425 passed against ParadeDB on :45011, the port `ci.yml` itself declares; `repo-gates`' pinned zizmor
+  1.30.1 clean over all seven workflows. The four frozen templates are red in a fresh checkout exactly as on `main` —
+  their materialized `src/<pkg>/{engines,infra,ops,ports,processors,providers}` is gitignored and absent, and `graph`'s
+  lint needs a `pnpm` this runner has not — and CI does not run them.
 
 ### infra
 

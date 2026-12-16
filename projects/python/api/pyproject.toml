@@ -32,7 +32,7 @@ dependencies = [
     ##### data #####
     "msgspec>=0.21",
     ### ops/registry dumps through it; the compose loader of the whole stack.
-    "e-serde>=0.6.1",
+    "e-serde>=0.6.6",
     "pydantic>=2.10",
     "pydantic-settings>=2.6",
     ##### crypto #####

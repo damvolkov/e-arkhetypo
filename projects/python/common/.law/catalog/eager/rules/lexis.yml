@@ -1,0 +1,460 @@
+- id: lexis.no-elif
+  formerly: [elif]
+  message: "if/elif is a decision table nobody wrote down: typed dispatch, a frozen mapping or match-case"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule: {kind: elif_clause}
+  fix: {safety: none, reason: "the table's keys, typed dispatch or match-case has to be chosen, not derived from the branches"}
+  cases:
+    valid:
+      - "x = a if b else c"
+    invalid:
+      - "if a:\n    x = 1\nelif b:\n    x = 2\n"
+
+- id: lexis.no-if-else
+  formerly: [if-else]
+  message: "if/else is never a statement: a ternary, match-case or dispatch"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: if_statement
+      has: {field: alternative, kind: else_clause}
+  fix: {safety: none, reason: "a ternary only fits two single assignments to one name; any other body needs a mechanism chosen by hand"}
+  cases:
+    valid:
+      - "x = a if b else c"
+      - "if not ok:\n    raise Error\n"
+    invalid:
+      - "if a:\n    x = 1\nelse:\n    x = 2\n"
+      - "if a:\n    x = 1\nelse:\n    if b:\n        x = 2\n"
+
+- id: lexis.no-nested-if
+  formerly: [if-nested]
+  message: "never an if inside an if: the cascade is a table — dispatch or match-case"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: if_statement
+      inside: {kind: if_statement, stopBy: end}
+  fix: {safety: none, reason: "merging conditions with `and` changes what the outer branch does when the inner one fails"}
+  cases:
+    valid:
+      - "if a:\n    raise Error\n"
+    invalid:
+      - "if a:\n    if b:\n        raise Error\n"
+
+- id: lexis.no-if-twice
+  formerly: [if-twice]
+  message: "two ifs in a row mean the mechanism is wrong: dispatch or match-case"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: if_statement
+      follows: {kind: if_statement}
+  fix: {safety: none, reason: "two guards may be independent or one table, and the code alone does not say which"}
+  cases:
+    valid:
+      - "if a:\n    raise Error\nx = 1\n"
+    invalid:
+      - "if a:\n    raise A\nif b:\n    raise B\n"
+
+- id: lexis.guard-only
+  formerly: [if-block]
+  message: "an if holds one statement (a guard); more is a branch — dispatch or match-case"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: if_statement
+      has:
+        field: consequence
+        has: {nthChild: {position: 2, ofRule: {not: {kind: comment}}}}
+      not:
+        any:
+          - has: {field: condition, regex: '^(TYPE_CHECKING|__name__ == "__main__")$'}
+          - has:
+              field: consequence
+              all:
+                - has: {kind: raise_statement}
+                - not: {has: {nthChild: {position: 3, ofRule: {not: {kind: comment}}}}}
+  fix: {safety: none, reason: "the block becomes a method or a handler whose name and home the author has to give"}
+  cases:
+    valid:
+      - "if not ok:\n    # why\n    raise Error\n"
+      - "if TYPE_CHECKING:\n    from a import b\n    from c import d\n"
+      - "if not ok:\n    msg = f'bad {ok}'\n    raise Error(msg)\n"
+      - "if unknown := a - b:\n    msg = ', '.join(unknown)\n    raise Error(msg)\n"
+    invalid:
+      - "if ok:\n    a = 1\n    b = 2\n"
+      - "if ok:\n    a = 1\n    b = 2\n    raise Error(a)\n"
+      - "if ok:\n    a = 1\n    log(a)\n"
+
+- id: lexis.no-nested-ternary
+  formerly: [ternary-nested]
+  message: "a ternary never nests: a cascade of them is a table — dispatch or match-case"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: conditional_expression
+      inside:
+        any:
+          - kind: conditional_expression
+          - kind: parenthesized_expression
+            inside: {kind: conditional_expression}
+  fix: {safety: none, reason: "the cascade's keys and its table's home are a design, not a rewrite"}
+  cases:
+    valid:
+      - "x = a if b else c"
+      - "x = f(a if b else c, d) if e else g"
+      - "x = {'k': a if b else c} if e else g"
+      - "x = f'{a if b else c}' if e else g"
+      - "x = (lambda: a if b else c) if e else g"
+    invalid:
+      - "x = a if b else c if d else e"
+      - "x = (a if b else c) if d else e"
+
+- id: lexis.no-isinstance-chain
+  formerly: [isinstance-chain]
+  message: "an isinstance chain is hand-written multiple dispatch: ovld, or class patterns in match-case"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - pattern: isinstance($X, $A) or isinstance($X, $B)
+        - kind: if_statement
+          all:
+            - has: {field: condition, regex: '^isinstance\('}
+            - has: {kind: elif_clause, has: {field: condition, regex: '^isinstance\('}}
+  fix: {safety: none, reason: "folding into a tuple keeps the chain; the dispatch that replaces it splits the code that follows"}
+  cases:
+    valid:
+      - "ok = isinstance(x, (A, B))"
+      - "ok = isinstance(node, Constant) and isinstance(node.value, str)"
+      - "if isinstance(x, A):\n    run()\nelif other:\n    run()\n"
+    invalid:
+      - "ok = isinstance(x, A) or isinstance(x, B)"
+      - "if isinstance(x, A):\n    return 1\nelif isinstance(x, B):\n    return 2\n"
+
+
+- id: lexis.no-loop
+  formerly: [loop]
+  message: "no for, no while: comprehensions and functional operators (inside an async def only a loop that must suspend: a while that awaits, a for that yields — an async generator has no yield from — or an async for that awaits)"
+  tags: {law: "3", set: LEXIS, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any: [{kind: for_statement}, {kind: while_statement}]
+      not:
+        inside: {kind: function_definition, regex: '^async\b', stopBy: end}
+        any:
+          - all: [{kind: while_statement}, {has: {any: [{kind: await}, {kind: yield}], stopBy: end}}]
+          - all: [{kind: for_statement}, {has: {kind: yield, stopBy: end}}]
+          - all: [{kind: for_statement}, {regex: '^async\b'}, {has: {kind: await, stopBy: end}}]
+          - all:
+              - kind: for_statement
+              - has:
+                  field: body
+                  kind: block
+                  not: {has: {not: {kind: expression_statement, regex: '^[\w.]+\.(start_soon|create_task)\('}}}
+  fix: {safety: none, reason: "a loop body mixes traversal, selection and effects that only a person can split into a pipeline"}
+  cases:
+    valid:
+      - "y = [v for v in xs]"
+      - "async def a():\n    while True:\n        await tick()\n"
+      - "async def a():\n    while more:\n        page = await get()\n        for i in page:\n            yield i\n"
+      - "async def a():\n    async for x in xs:\n        yield x\n"
+      - "async def a():\n    async for x in xs:\n        await f(x)\n"
+      - "async def a():\n    async with anyio.create_task_group() as tg:\n        async for sub in feed:\n            tg.start_soon(handle, sub)\n"
+      - "async def a():\n    async with asyncio.TaskGroup() as tg:\n        for job in jobs:\n            tg.create_task(run(job))\n"
+    invalid:
+      - "async def a():\n    async for sub in feed:\n        tg.start_soon(handle, sub)\n        count += 1\n"
+      - "async def a():\n    async for sub in feed:\n        handle(sub)\n"
+      - "for x in xs:\n    f(x)\n"
+      - "while running:\n    step()\n"
+      - "async def a():\n    async for x in xs:\n        f(x)\n"
+      - "async def a():\n    for x in xs:\n        await f(x)\n"
+      - "async def a():\n    while running:\n        step()\n"
+      - "def a():\n    for x in xs:\n        yield x\n"
+      - "def a():\n    while True:\n        yield next(it)\n"
+
+- id: lexis.opened-descriptor
+  formerly: [not-open]
+  message: "a provider's resource read before open is an `Opened[T]` descriptor (ports/provider), never a hand-written `case None: raise`"
+  tags: {law: "8", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/*/providers/**/*.py", "src/*/engines/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      all:
+        - kind: string
+        - regex: 'is not open'
+  fix: {safety: none, reason: "the string only marks a guard; the attribute it protects has to be found and retyped as the descriptor"}
+  cases:
+    valid:
+      - 'msg = f"cannot open {name}: {failure}"'
+    invalid:
+      - 'msg = "CacheDriver is not open: the lifespan opens it"'
+
+- id: lexis.if-else-ternary
+  message: "a binary assignment is a ternary, never an if/else block"
+  tags: {law: "5", set: LEXIS, principle: Expressive}
+  severity: error
+  check: {engine: ruff, code: SIM108, detail: true}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "def pick(flag: bool) -> int:\n    value = 1 if flag else 2\n    return value\n"
+    invalid:
+      - "def pick(flag: bool) -> int:\n    if flag:\n        value = 1\n    else:\n        value = 2\n    return value\n"
+    fixed:
+      - code: "def pick(flag: bool) -> int:\n    if flag:\n        value = 1\n    else:\n        value = 2\n    return value\n"
+        expect: "def pick(flag: bool) -> int:\n    value = 1 if flag else 2\n    return value\n"
+
+- id: lexis.comprehension
+  message: "expressions over statements: a list built in a loop is a comprehension"
+  tags: {law: "7", set: LEXIS, principle: Expressive}
+  severity: error
+  check:
+    engine: ruff
+    code: PERF401
+    settings:
+      lint.preview: true
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "def double(items: list[int]) -> list[int]:\n    return [item * 2 for item in items]\n"
+    invalid:
+      - "def double(items: list[int]) -> list[int]:\n    out = []\n    for item in items:\n        out.append(item * 2)\n    return out\n"
+    fixed:
+      - code: "def double(items: list[int]) -> list[int]:\n    out = []\n    for item in items:\n        out.append(item * 2)\n    return out\n"
+        expect: "def double(items: list[int]) -> list[int]:\n    out = [item * 2 for item in items]\n    return out\n"
+
+- id: lexis.no-abc-port
+  message: "a port is a Protocol, never an ABC: structure meets it, no implementer inherits a base to be one"
+  tags: {law: "18", set: LEXIS, principle: Expressive}
+  scope:
+    exclude: ["**/__init__.py", "**/models.py", "**/enums.py", "**/state.py", "**/nodes/**"]
+  severity: error
+  check: {engine: profile, kinds: [port], aspect: never}
+  fix: {safety: none, reason: "dropping the ABC turns nominal implementers structural, which each of them must be checked against"}
+  cases:
+    valid:
+      - path: src/pkg/ports/database.py
+        code: "from typing import Protocol\n\n\nclass DatabasePort(Protocol): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from abc import ABC\n\n\nclass Row(ABC): ...\n"
+    invalid:
+      - path: src/pkg/ports/database.py
+        code: "from abc import ABC\n\n\nclass DatabasePort(ABC): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "import abc\n\n\nclass DatabasePort(abc.ABC): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from abc import ABC\n\n\nclass Base(ABC): ...\n\n\nclass DatabasePort(Base): ...\n"
+      - path: src/pkg/ports/database.py
+        code: "from abc import ABC\n\nfrom pkg.missing import Base\n\n\nclass DatabasePort(Base, ABC):\n    spec: ClassVar[ProviderSpec]\n"
+      - path: src/pkg/ports/database.py
+        code: "from contextlib import AbstractContextManager\n\n\nclass DatabasePort(AbstractContextManager): ...\n"
+
+- id: lexis.slots-dataclass
+  message: "a dataclass declares its slots: `@dataclass(slots=True)`, frozen too unless the object must change"
+  tags: {law: "8", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: decorator
+      inside: {kind: decorated_definition, has: {kind: class_definition}}
+      any:
+        - has: {any: [{kind: identifier, regex: '^dataclass$'}, {kind: attribute, regex: '^dataclasses\.dataclass$'}]}
+        - has:
+            kind: call
+            has: {field: function, regex: '^(dataclasses\.)?dataclass$'}
+            not:
+              has:
+                field: arguments
+                has: {kind: keyword_argument, all: [{has: {field: name, regex: '^slots$'}}, {has: {field: value, kind: 'true'}}]}
+  fix: {safety: none, reason: "slots forbid a per-instance __dict__, and a class that assigns an attribute outside its fields breaks only once it runs"}
+  cases:
+    valid:
+      - "@dataclass(slots=True, frozen=True)\nclass Row:\n    id: int\n"
+      - "@dataclasses.dataclass(slots=True)\nclass Row:\n    id: int\n"
+      - "@frozen\nclass Row:\n    id: int\n"
+      - "@dataclass\ndef run() -> None: ...\n"
+    invalid:
+      - "@dataclass\nclass Row:\n    id: int\n"
+      - "@dataclass()\nclass Row:\n    id: int\n"
+      - "@dataclass(frozen=True)\nclass Row:\n    id: int\n"
+      - "@dataclasses.dataclass(kw_only=True)\nclass Row:\n    id: int\n"
+      - "@dataclass(frozen=True)  # slots=True\nclass Row:\n    id: int\n"
+      - "@dataclass  # slots=True\nclass Row:\n    id: int\n"
+
+- id: lexis.no-list-in-call
+  message: "a list built to feed sum, min, max, any or all is a generator: drop the brackets, and any/all stop at the first answer"
+  tags: {law: "3", set: LEXIS, principle: Economical}
+  severity: error
+  check:
+    engine: ruff
+    code: C419
+    settings:
+      lint.preview: true
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "total = sum(n * 2 for n in items)\nfound = any(n for n in items)\n"
+      - "rows = [n * 2 for n in items]\ntotal = sum(rows)\n"
+    invalid:
+      - "total = sum([n * 2 for n in items])\n"
+      - "found = any([n for n in items if n])\n"
+      - "lowest = min([len(n) for n in items])\n"
+    fixed:
+      - code: "total = sum([n * 2 for n in items])\n"
+        expect: "total = sum(n * 2 for n in items)\n"
+      - code: "found = all([n for n in items if n])\n"
+        expect: "found = all(n for n in items if n)\n"
+
+- id: lexis.no-list-in-set
+  message: "set([... for ...]) builds a list to throw it away: a set comprehension `{... for ...}`"
+  tags: {law: "3", set: LEXIS, principle: Economical}
+  severity: error
+  check: {engine: ruff, code: C403}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "names = {n.name for n in items}\n"
+      - "names = set(items)\n"
+    invalid:
+      - "names = set([n.name for n in items])\n"
+    fixed:
+      - code: "names = set([n.name for n in items])\n"
+        expect: "names = {n.name for n in items}\n"
+
+- id: lexis.no-double-cast
+  message: "a collection cast inside a cast copies twice: sorted, set, tuple and list take the iterable itself"
+  tags: {law: "3", set: LEXIS, principle: Economical}
+  severity: error
+  check: {engine: ruff, code: C414}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "ranked = sorted(items)\nunique = set(items)\n"
+    invalid:
+      - "ranked = sorted(list(items))\n"
+      - "unique = set(sorted(items))\n"
+    fixed:
+      - code: "ranked = sorted(list(items))\n"
+        expect: "ranked = sorted(items)\n"
+
+- id: lexis.no-list-to-consumer
+  message: "list(x) fed to sum, min, max, any, all or frozenset is a copy nobody reads twice: pass x itself"
+  tags: {law: "3", set: LEXIS, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - pattern: $CONSUMER(list($ARG))
+        - pattern: $CONSUMER(list($ARG), $$$REST)
+        - pattern: $CONSUMER(list($ELEM for $VAR in $ITER))
+    constraints:
+      CONSUMER: {regex: '^(sum|min|max|any|all|frozenset)$'}
+  fix: {safety: none, reason: "dropping list() is exact for sum, min and max, but any and all then stop at the first answer, which a generator with side effects may not survive: the author reads the source"}
+  cases:
+    valid:
+      - "total = sum(items)\n"
+      - "rows = list(stream)\ntotal = sum(rows)\nbiggest = max(rows)\n"
+      - "ranked = sorted(items)\n"
+    invalid:
+      - "total = sum(list(items))\n"
+      - "found = any(list(n for n in items))\n"
+      - "biggest = max(list(items), key=len)\n"
+
+- id: lexis.no-dunder-getter
+  message: "no method that does what a dunder does: the object answers `str(x)`, `x == y`, `len(x)`, `bool(x)`, `x[k]`, `hash(x)` and `x < y` itself, so `to_str`, `equals`, `is_empty`, `get_item`, `hash_code` or `compare_to` become `__str__`, `__eq__`, `__bool__`, `__getitem__`, `__hash__` or `__lt__`"
+  tags: {law: "8", set: LEXIS, principle: Expressive}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: function_definition
+      inside: {kind: class_definition, stopBy: {kind: function_definition}}
+      any:
+        - all:
+            - has: {field: name, regex: '^(to_str|to_string|to_repr|is_empty|get_length|hash_code)$'}
+            - has: {field: parameters, regex: '^\(\s*self\s*,?\s*\)$'}
+        - all:
+            - has: {field: name, regex: '^(equals|is_equal|compare_to|get_item)$'}
+            - has: {field: parameters, regex: '^\(\s*self\s*,\s*[^,]+\)$'}
+  fix: {safety: none, reason: "renaming the method to its dunder changes how every caller reaches it, and the dunder's contract (arity, return type) is the author's to meet"}
+  cases:
+    valid:
+      - "class Money:\n    def __str__(self) -> str:\n        return f'{self.amount}'\n"
+      - "def to_str(value: int) -> str:\n    return str(value)\n"
+      - "class Money:\n    def to_cents(self) -> int:\n        return self.cents\n"
+      - "class Convertor:\n    def to_string(self, value: int) -> str:\n        return str(value)\n"
+      - "class Queue:\n    async def is_empty(self, task_id: str) -> bool: ...\n"
+    invalid:
+      - "class Money:\n    def to_str(self) -> str:\n        return f'{self.amount}'\n"
+      - "class Money:\n    def equals(self, other: 'Money') -> bool:\n        return self.cents == other.cents\n"
+      - "class Basket:\n    @property\n    def is_empty(self) -> bool:\n        return not self.items\n"
+      - "class Basket:\n    async def get_item(self, key: str) -> Item: ...\n"
+- id: lexis.twin-entity
+  message: "one class is written once: two classes of a folder whose bodies are the same but for their name and docstrings (CarAgent and MotoAgent, line for line) are a base written twice — lift the body to the category's base.py and let each keep only what differs"
+  tags: {law: "18", set: LEXIS, principle: Expressive}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/**"]
+    twin: {least: 30, beside: [ports, models, bank]}
+  scope:
+    include: ["src/**"]
+  fix: {safety: none, reason: "what the base keeps and what each entity overrides is design"}
+  cases:
+    valid:
+      - files:
+          src/pkg/logic/agents/car.py: "from pkg.logic.agents.base import LineAgent\n\n\nclass CarAgent(LineAgent):\n    \"\"\"The car line.\"\"\"\n\n    line = \"car\"\n"
+          src/pkg/logic/agents/moto.py: "from pkg.logic.agents.base import LineAgent\n\n\nclass MotoAgent(LineAgent):\n    \"\"\"The moto line.\"\"\"\n\n    line = \"moto\"\n"
+      - files:
+          src/pkg/logic/agents/car.py: "class CarAgent:\n    async def run(self, state: dict) -> dict:\n        reply = await self.model.invoke(state['messages'], tools=self.tools, effort='low')\n        return {'messages': [reply], 'line': 'car'}\n"
+          src/pkg/logic/agents/moto.py: "class MotoAgent:\n    async def run(self, state: dict) -> dict:\n        reply = await self.model.invoke(state['messages'], tools=self.tools, effort='high')\n        return {'messages': [reply], 'line': 'moto'}\n"
+    invalid:
+      - files:
+          src/pkg/logic/agents/car.py: "class CarAgent:\n    \"\"\"The car line.\"\"\"\n\n    async def run(self, state: dict) -> dict:\n        reply = await self.model.invoke(state['messages'], tools=self.tools)\n        return {'messages': [reply], 'agent': CarAgent.__name__}\n"
+          src/pkg/logic/agents/moto.py: "class MotoAgent:\n    \"\"\"The moto line.\"\"\"\n\n    async def run(self, state: dict) -> dict:\n        reply = await self.model.invoke(state['messages'], tools=self.tools)\n        return {'messages': [reply], 'agent': MotoAgent.__name__}\n"

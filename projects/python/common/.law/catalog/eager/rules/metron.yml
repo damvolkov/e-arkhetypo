@@ -1,0 +1,191 @@
+- id: metron.no-pop-front
+  message: "pop(0) is O(n) on a list: a FIFO is a collections.deque and popleft"
+  tags: {law: "2", set: METRON, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule: {pattern: "$L.pop(0)"}
+  fix: {safety: none, reason: "the deque replaces the list where it is built, and every other reader of the list changes with it"}
+  cases:
+    valid:
+      - "item = queue.popleft()"
+      - "item = stack.pop()"
+      - "item = batch.pop(index)"
+    invalid:
+      - "item = queue.pop(0)"
+      - "while queue:\n    node = queue.pop(0)\n"
+
+- id: metron.no-sorted-extremum
+  message: "sorted(...)[0] or [-1] sorts n items to read one: `min(...)` or `max(...)` is one pass and no copy"
+  tags: {law: "2", set: METRON, principle: Economical}
+  severity: error
+  check: {engine: ruff, code: FURB192}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "lowest = min(items)\nhighest = max(items, key=len)\n"
+      - "ranked = sorted(items)\n"
+    invalid:
+      - "lowest = sorted(items)[0]\n"
+      - "highest = sorted(items, key=len)[-1]\n"
+    fixed:
+      - code: "lowest = sorted(items)[0]\n"
+        expect: "lowest = min(items)\n"
+      - code: "highest = sorted(items)[-1]\n"
+        expect: "highest = max(items)\n"
+
+- id: metron.no-list-for-first
+  message: "list(...)[0] builds the whole list to read its head: `next(iter(...))` reads one item"
+  tags: {law: "2", set: METRON, principle: Economical}
+  severity: error
+  check: {engine: ruff, code: RUF015}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - "head = next(iter(items))\n"
+      - "head = items[0]\n"
+    invalid:
+      - "head = list(items)[0]\n"
+      - "head = [item for item in items][0]\n"
+    fixed:
+      - code: "head = list(items)[0]\n"
+        expect: "head = next(iter(items))\n"
+
+- id: metron.no-quadratic-sum
+  message: "sum(...) over lists copies the accumulator at every step, O(n²): `itertools.chain.from_iterable(...)`"
+  tags: {law: "2", set: METRON, principle: Economical}
+  severity: error
+  check: {engine: ruff, code: RUF017}
+  fix: {safety: none, reason: "ruff's fix inserts two imports at one offset, which the fixer refuses as overlapping edits: the rewrite is by hand"}
+  cases:
+    valid:
+      - "import itertools\n\nflat = list(itertools.chain.from_iterable(groups))\n"
+      - "total = sum(sizes)\n"
+    invalid:
+      - "flat = sum(groups, [])\n"
+
+- id: metron.no-len-of-list
+  message: "len(list(x)) builds a list to count it: `len(x)` when x is sized, else `sum(1 for _ in x)`"
+  tags: {law: "2", set: METRON, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule: {pattern: "len($ARG)"}
+    constraints:
+      ARG:
+        any:
+          - kind: list_comprehension
+            not: {has: {kind: for_in_clause, regex: '^async\b'}}
+          - pattern: list($$$ITEMS)
+  fix: {safety: none, reason: "whether the argument is sized (`len(x)`) or a stream (`sum(1 for _ in x)`) is its type, which the syntax does not show"}
+  cases:
+    valid:
+      - "count = len(items)\n"
+      - "count = sum(1 for _ in stream)\n"
+      - "rows = list(stream)\ncount = len(rows)\n"
+      - "async def run(stream):\n    return len([row async for row in stream])\n"
+    invalid:
+      - "count = len(list(stream))\n"
+      - "count = len([item for item in stream if item])\n"
+
+- id: metron.no-str-accumulator
+  message: "`+=` of a string or list literal in a loop copies the accumulator at every pass, O(n²): collect the parts and join or extend once"
+  tags: {law: "2", set: METRON, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: augmented_assignment
+      all:
+        - pattern: $ACC += $PART
+        - has: {field: right, any: [{kind: string}, {kind: list}]}
+        - inside:
+            any: [{kind: for_statement}, {kind: while_statement}]
+            stopBy: {kind: function_definition}
+            not:
+              has:
+                any:
+                  - pattern: $ACC = $VALUE
+                  - kind: break_statement
+                stopBy: end
+  fix: {safety: none, reason: "the parts go into a list that is joined or extended once after the loop, which restructures the loop"}
+  cases:
+    valid:
+      - "out = ''\nout += 'a'\n"
+      - "for n in items:\n    out = ''\n    out += 'a'\n"
+      - "for n in items:\n    if n:\n        out += 'a'\n        break\n"
+      - "total = 0\nfor n in items:\n    total += n\n"
+      - "parts = []\nfor n in items:\n    parts.append(str(n))\nout = ''.join(parts)\n"
+    invalid:
+      - "out = ''\nfor n in items:\n    out += f'{n},'\n"
+      - "out = ''\nfor n in items:\n    out += 'x'\n"
+      - "rows = []\nwhile more():\n    rows += [next_row()]\n"
+
+- id: metron.membership-in-loop
+  message: "membership in a list inside a loop is O(n) per test, O(n²) overall: a set (or dict) answers in O(1)"
+  tags: {law: "2", set: METRON, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: comparison_operator
+      all:
+        - any:
+            - pattern: $ITEM in $SEEN
+            - pattern: $ITEM not in $SEEN
+        - inside:
+            any: [{kind: for_statement}, {kind: while_statement}, {kind: list_comprehension}, {kind: set_comprehension}, {kind: dictionary_comprehension}, {kind: generator_expression}]
+            stopBy: {kind: function_definition}
+            not: {has: {pattern: $SEEN = $VALUE, stopBy: end}}
+        - inside:
+            kind: function_definition
+            stopBy: end
+            has:
+              any:
+                - pattern: $SEEN = [$$$ITEMS]
+                - pattern: "$SEEN: $KIND = [$$$ITEMS]"
+                - pattern: $SEEN = list($$$ITEMS)
+                - pattern: $SEEN = [$ITEM for $$$CLAUSES]
+                - pattern: {context: "def f($SEEN: list[$KIND]): pass", selector: typed_parameter}
+              stopBy: end
+  fix: {safety: none, reason: "the set replaces the list where it is built, and every other reader of the list changes with it"}
+  cases:
+    valid:
+      - "def run(items):\n    seen = set()\n    for n in items:\n        if n not in seen:\n            seen.add(n)\n"
+      - "def run(items, allowed):\n    for n in items:\n        if n in allowed:\n            pass\n"
+      - "def run(items):\n    for n in items:\n        names = list(n)\n        if 'x' not in names:\n            names.append('x')\n"
+    invalid:
+      - "def run(items, seen: list[int]):\n    for n in items:\n        if n in seen:\n            pass\n"
+      - "def run(items):\n    seen: list[int] = []\n    for n in items:\n        if n in seen:\n            pass\n"
+      - "def run(items):\n    seen = list(items)\n    for n in items:\n        if n in seen:\n            pass\n"
+      - "def run(items):\n    seen = []\n    for n in items:\n        if n not in seen:\n            seen.append(n)\n"
+      - "def run(items, other):\n    seen = []\n    return [n for n in items if n in seen]\n"
+
+- id: metron.regex-boundary-run
+  message: "a regex that opens on `\\b` and then a quantified class holding non-word characters (`\\b[\\w.+-]+@`) backtracks quadratically on a long run of those characters: every start inside the run is a word boundary again (1.3 s on 32 kB of dots); anchor the start with a lookbehind on the same class, `(?<![\\w.+-])[\\w.+-]+@`, linear"
+  tags: {law: "2", set: METRON, principle: Economical}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: string
+      regex: '\\b\[[^\]]*([.+%''/][^\]]*|-)\][+*]'
+  fix: {safety: none, reason: "the lookbehind repeats the class the author wrote, and whether the boundary meant more than the class is theirs to say"}
+  cases:
+    valid:
+      - "EMAIL = r'(?<![\\w.+-])[\\w.+-]+@[\\w-]+\\.[\\w.-]+'\n"
+      - "WORD = r'\\b\\w+\\b'\n"
+      - "IBAN = r'\\b[A-Z]{2}\\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}\\b'\n"
+    invalid:
+      - "EMAIL = r'\\b[\\w.+-]+@[\\w-]+\\.[\\w.-]+'\n"
+      - "HANDLE = r'\\b[\\w-]+@\\w+'\n"

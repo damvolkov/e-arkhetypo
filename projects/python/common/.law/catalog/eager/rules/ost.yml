@@ -1,0 +1,1346 @@
+- id: ost.comment-form
+  formerly: [comment-form]
+  message: "comments are banned: only `##### SECTION #####`, a bare `#` rule, `### One-line reason.` and tool directives"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["**/*.py"]
+    exclude: ["tests/resources/**", "**/tests/resources/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: comment
+      not:
+        any:
+          - regex: '^(#+|#{5} .+ #{5}|### \S.*|#!.*|# ?(noqa|type: ?ignore|ty: ?ignore|fmt: ?(skip|off|on)|nosec|nosemgrep|[aA]st-grep-ignore|law: ?ignore|gitleaks: ?allow|pragma)\b.*)$'
+          - regex: '^# ///( [a-z][\w-]*)?$'
+          - all:
+              - follows: {kind: comment, regex: '^# /// [a-z][\w-]*$', stopBy: {not: {kind: comment}}}
+              - precedes: {kind: comment, regex: '^# ///$', stopBy: {not: {kind: comment}}}
+  fix: {safety: none, reason: "a chatty comment is either deleted or rewritten as a reason, and only its author knows which"}
+  cases:
+    valid:
+      - "##### PUBLIC #####"
+      - "#"
+      - "### The bucket stores raw frames."
+      - "x = 1  # noqa: E501 — the URL"
+      - "x = (1, 2)  # fmt: skip"
+      - "x = 1  # pragma: no cover"
+      - "x = 1  # pragma: allowlist secret"
+      - "x: object = 1  # ast-grep-ignore: object-annotation"
+      - "# ast-grep-ignore: any-annotation"
+      - "x: Any = 1  # law: ignore[symbolon.no-any-field]"
+      - "key = 'abc'  # gitleaks:allow"
+      - "x = 1  # type: ignore[assignment]"
+      - path: tests/resources/sample/src/app.py
+        code: "from wreq import Client  # the transport\n"
+      - |
+        # /// script
+        # requires-python = ">=3.12"
+        # dependencies = [
+        #   "uv",
+        # ]
+        # ///
+        import sys
+    invalid:
+      - "# a chatty comment"
+      - "# note\n# /// script\n# x = 1\n# ///\n# a chatty comment after the block\n"
+      - "# /// script\n# x = 1\nimport sys\n# a chatty comment\n"
+      - "x = 1  # explains the obvious"
+      - "## half a section"
+
+- id: ost.logic-in-class
+  formerly: [module-function]
+  message: "logic lives in its class: a module-level function exists only in ops/, operational/ or as a dispatch handler"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py"]
+    exclude: ["**/ops/**", "**/operational/**", "src/*/main.py", "**/api/**", "**/cli/**", "**/mcp/**", "**/worker/**", "**/cli.py", "**/commands/**", "**/transforms/**", "**/nodes/**", "**/runners/**", "**/lifespan/**", "**/state.py", "**/state/**"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: function_definition
+      not:
+        all:
+          - has: {field: name, pattern: $NAME}
+          - inside:
+              kind: module
+              has:
+                kind: expression_statement
+                has:
+                  kind: assignment
+                  all:
+                    - has: {field: type, regex: 'Final'}
+                    - has: {field: right, has: {pattern: $NAME, stopBy: end}}
+      any:
+        - inside: {kind: module}
+        - inside:
+            kind: decorated_definition
+            inside: {kind: module}
+            not:
+              has: {kind: decorator, regex: '^@(ovld|dispatch|singledispatch|asynccontextmanager|contextmanager|fixture|\w+\.(register|command|default|callback|get|post|put|patch|delete|route|websocket|tool|node))\b'}
+  fix: {safety: none, reason: "which class owns the function, or which ops/ category it belongs to, is a design decision"}
+  cases:
+    valid:
+      - "class A:\n    def run(self): ...\n"
+      - "@ovld\ndef render(node: Text) -> str: ...\n"
+      - "@render.register\ndef text(node: Text) -> str: ...\n"
+      - "@app.command()\ndef serve() -> None: ...\n"
+      - "@asynccontextmanager\nasync def lifespan(app): ...\n"
+      - path: src/pkg/api/deps.py
+        code: "def caller(request): ...\n"
+      - path: src/pkg/cli/commands/serve.py
+        code: "def serve(): ...\n"
+      - path: src/pkg/transforms/openhuman.py
+        code: "def search_providers(value, ctx): ...\n"
+      - path: src/pkg/mcp/tools/archive.py
+        code: "async def archive_find(query: str) -> str: ...\n"
+      - path: src/pkg/worker/jobs.py
+        code: "async def ingest(job: Job) -> None: ...\n"
+      - "def body_json(x): ...\n\ndef body_ndjson(x): ...\n\nBODIES: Final[Mapping[str, Callable]] = MappingProxyType({'json': body_json, 'ndjson': body_ndjson})\n"
+    invalid:
+      - "def helper(): ..."
+      - "async def fetch(): ..."
+      - "@cache\ndef helper(): ...\n"
+      - "@cache\ndef helper(): ...\n\nTABLE: Final = MappingProxyType({'a': other})\n"
+
+- id: ost.no-loose-private
+  formerly: [private-function]
+  message: "no loose private helpers: a module-level function is public, or it is a private method of its class"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: function_definition
+      has: {field: name, regex: '^_'}
+      any:
+        - inside: {kind: module}
+        - inside:
+            kind: decorated_definition
+            inside: {kind: module}
+            not: {has: {kind: decorator, regex: '^@(ovld|dispatch|singledispatch|\w+\.register)\b'}}
+  fix: {safety: none, reason: "the helper moves into the class whose public it serves, and only the call graph and its author can name that class"}
+  cases:
+    valid:
+      - "def text_clean(): ..."
+      - "class A:\n    def _run_fetch(self): ...\n"
+      - "@singledispatch\ndef _leaf(value): ...\n\n@_leaf.register(int)\ndef _leaf_int(value: int): ...\n"
+    invalid:
+      - "def _helper(): ..."
+      - "@cache\ndef _helper(): ...\n"
+
+- id: ost.constant-case
+  formerly: [constant-case]
+  message: "a module-level constant (a literal, or anything Final) is named in CAPITALS; a singleton instance (`logger = LazyLogger(...)`, `settings = Settings()`) is no constant: lower case and no Final"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: assignment
+      inside: {kind: expression_statement, inside: {kind: module}}
+      all:
+        - any:
+            - has: {field: type, kind: type, regex: 'Final'}
+            - has: {field: right, any: [{kind: integer}, {kind: float}, {kind: string}, {kind: concatenated_string}, {kind: 'true'}, {kind: 'false'}, {kind: tuple}, {kind: unary_operator}, {kind: expression_list, not: {has: {any: [{kind: call}, {kind: identifier}, {kind: attribute}]}}}, {kind: call, has: {field: function, regex: '^(frozenset|MappingProxyType)$'}}]}
+        - has:
+            field: left
+            any:
+              - {kind: identifier, not: {regex: '^(__\w+__|_?[A-Z][A-Z0-9_]*)$'}}
+              - {has: {kind: identifier, not: {regex: '^(__\w+__|_?[A-Z][A-Z0-9_]*)$'}}}
+  fix: {safety: none, reason: "renaming the constant rewrites every reader of it, across modules a single-file edit cannot see"}
+  cases:
+    valid:
+      - "LIMIT: Final = 30"
+      - "_COLOR: Final[re.Pattern[str]] = re.compile(r'#[0-9a-f]{6}')"
+      - "_LIMIT = 30"
+      - "MORNING, NIGHT = 6, 21"
+      - "settings = Settings()"
+      - "logger = LazyLogger(ELogger.load)"
+      - "first, second = make(), make()"
+      - "setup = ELogger.setup"
+      - "ELogger = beartype(ELogger)"
+    invalid:
+      - "limit = 30"
+      - "label: Final = Text.GREETING"
+      - "morning, NIGHT = 6, 21"
+      - "names = frozenset({'a'})"
+      - "logger: Final[LazyLogger] = LazyLogger(ELogger.load)"
+
+- id: ost.imports-at-top
+  message: "imports sit at the top: never `# noqa: E402`"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "tests/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: comment
+      regex: '^#\s*noqa:.*\bE402\b'
+  fix: {safety: none, reason: "the late import is there to dodge an order or a cycle, and removing the pragma alone only moves the failure"}
+  cases:
+    valid:
+      - "x = 1  # noqa: E501 — the URL"
+    invalid:
+      - "from a import b  # noqa: E402"
+      - "import a  # noqa: F401, E402"
+
+- id: ost.no-mutable-global
+  formerly: [mutable-global]
+  message: "no mutable module state: a frozen value (tuple, frozenset, MappingProxyType) or a branch of the state tree"
+  tags: {law: "22", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: assignment
+      inside: {kind: expression_statement, inside: {kind: module}}
+      has:
+        field: right
+        any:
+          - {kind: list}
+          - {kind: dictionary}
+          - {kind: set}
+          - {kind: list_comprehension}
+          - {kind: dictionary_comprehension}
+          - {kind: set_comprehension}
+          - {kind: call, has: {field: function, regex: '^(list|dict|set|defaultdict|deque|Counter|OrderedDict)$'}}
+      not:
+        any:
+          - has: {field: left, regex: '^__\w+__$'}
+          - has: {field: type, kind: type, regex: '^Final\[(Mapping|Sequence|Set|AbstractSet|MappingProxyType|frozenset|tuple|Collection|Iterable)\b'}
+  fix: {safety: none, reason: "freezing breaks any writer of the global, and a written one has to become a branch of the state tree"}
+  cases:
+    valid:
+      - "NAMES = frozenset({'a'})"
+      - "TABLE = MappingProxyType({'a': 1})"
+      - "__all__ = ['a']"
+      - "TABLE: Final[Mapping[str, int]] = {'a': 1}"
+      - "NAMES: Final[Sequence[str]] = ['a']"
+      - "KINDS: Final[Set[str]] = {'a'}"
+    invalid:
+      - "CACHE = {}"
+      - "seen = set()"
+      - "ITEMS: list[str] = []"
+      - "TABLE: Final[dict[str, int]] = {'a': 1}"
+
+- id: ost.logic-root
+  formerly: [logic-root]
+  message: "logic/ holds the business, one directory per category, and the note of what it is for"
+  tags: {law: "22", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/*/logic"]
+    allow: ["README.md", "*/"]
+  fix: {safety: none, reason: "a loose module in logic/ belongs to a category nobody has named yet"}
+  cases:
+    valid:
+      - files:
+          src/pkg/logic/minutes/runner.py: "class MinuteRunner: ...\n"
+    invalid:
+      - files:
+          src/pkg/logic/minutes/runner.py: "class MinuteRunner: ...\n"
+          src/pkg/logic/loose.py: "x = 1\n"
+
+- id: ost.single-word-module
+  message: "a module or package is one word: an underscore in a name is a folder that was not created"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    exclude: ["**/node_modules", "**/node_modules/**", "**/cassettes", "**/cassettes/**", "**/__snapshots__", "**/__snapshots__/**", "**/resources", "**/resources/**"]
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/*", "src/*/**", "tests/{unit,integration,evaluation,acceptance,benchmark}/*", "tests/{unit,integration,evaluation,acceptance,benchmark}/*/**"]
+    only: ["*.py", "*/"]
+    name: '__\w+__(\.py)?|test_\w+\.py|node_modules/?|[^_]+'
+    remedy: split
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - files:
+          src/pkg/models.py: "x = 1\n"
+      - files:
+          src/pkg/ui/node_modules/some_pkg/index.py: "x = 1\n"
+          tests/integration/pkg/logic/cassettes/test_agent/a.py: "x = 1\n"
+          tests/unit/pkg/api/__snapshots__/test_pipelines/a.py: "x = 1\n"
+    invalid:
+      - files:
+          src/pkg/my_models.py: "x = 1\n"
+    fixed:
+      - files:
+          src/pkg/my_models.py: "x = 1\n"
+          src/pkg/app.py: "from pkg.my_models import x\nimport pkg.my_models\n"
+        expect:
+          src/pkg/my/models.py: "x = 1\n"
+          src/pkg/app.py: "from pkg.my.models import x\nimport pkg.my.models\n"
+      - files:
+          src/pkg/doc_loader_cache.py: "x = 1\n"
+          src/pkg/app.py: "from pkg import doc_loader_cache\n"
+        expect:
+          src/pkg/doc/loader/cache.py: "x = 1\n"
+          src/pkg/app.py: "from pkg.doc.loader import cache as doc_loader_cache\n"
+
+- id: ost.no-twin-class
+  message: "a class name is written once in a layer: two modules of `logic/`, of `api/`, of `models/` writing `Form` or `Held` are two concepts under one word (or one concept written twice), and an import of either reads as the other — one word per concept, so the second is renamed for what it is, or the two become one"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py"]
+  severity: error
+  check:
+    engine: graph
+    aspect: twice
+    deeper: [providers]
+  fix: {safety: none, reason: "whether the twins are one concept to merge or two to tell apart by name is the author's to say"}
+  cases:
+    valid:
+      - files:
+          src/pkg/logic/ask/form.py: "class AskForm: ...\n"
+          src/pkg/logic/cards/form.py: "class CardForm: ...\n"
+      - files:
+          src/pkg/logic/ask/held.py: "class Held: ...\n"
+          src/pkg/api/held.py: "class Held: ...\n"
+    invalid:
+      - files:
+          src/pkg/logic/ask/form.py: "class Form: ...\n"
+          src/pkg/logic/cards/form.py: "class Form: ...\n"
+      - files:
+          src/pkg/providers/drivers/store/redis.py: "class Row: ...\n"
+          src/pkg/providers/drivers/store/psql.py: "class Row: ...\n"
+
+- id: ost.no-twin-module
+  message: "one name, one place: a module `<x>.py` never sits beside a folder `<x>/` — a layer that needs several modules is a folder whose common part is `base.py` (`ports/providers/base.py`), and the module's content moves there"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src", "src/**"]
+    twins: true
+  fix: {safety: none, reason: "which of the module's names go to `base.py` and which to the folder's other modules is the author's to say"}
+  cases:
+    valid:
+      - files:
+          src/pkg/ports/providers/base.py: "class Provider: ...\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+          src/pkg/ports/processors.py: "class Processor: ...\n"
+    invalid:
+      - files:
+          src/pkg/models/providers.py: "class ProviderSpec: ...\n"
+          src/pkg/models/providers/store.py: "class Query: ...\n"
+      - files:
+          src/pkg/engines/cache.py: "class CacheEngine: ...\n"
+          src/pkg/engines/cache/models.py: "class CacheKey: ...\n"
+
+- id: ost.no-stray-dir
+  message: "a folder holds something: one left with nothing but its `__pycache__` is what a moved or deleted module leaves behind — remove it, so no later module lands in a path nobody planned"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    exclude: ["**/resources", "**/resources/**"]
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/**", "tests/**"]
+    stray: true
+  fix: {safety: none, reason: "the folder holds no file, so whether it is a leftover or a place held for a module about to land is the author's to say"}
+  cases:
+    valid:
+      - files:
+          src/pkg/logic/forms/base.py: "class Form: ...\n"
+      - files:
+          src/pkg/logic/forms/base.py: "class Form: ...\n"
+          src/pkg/logic/forms/__pycache__/base.cpython-313.pyc: "x"
+    invalid:
+      - files:
+          src/pkg/logic/forms/__pycache__/base.cpython-313.pyc: "x"
+          src/pkg/logic/cards/base.py: "class Card: ...\n"
+      - files:
+          src/pkg/logic/cards/base.py: "class Card: ...\n"
+          tests/unit/pkg/old/__pycache__/test_gone.cpython-313.pyc: "x"
+
+- id: ost.no-init
+  message: "no `__init__.py`: the tree is a namespace package, a folder is a package by its path"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    exclude: ["**/resources", "**/resources/**"]
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src", "src/**", "tests", "tests/**"]
+    deny: ["__init__.py"]
+    remedy: drop
+  fix: {safety: safe}
+  cases:
+    valid:
+      - files:
+          src/pkg/models.py: "x = 1\n"
+      - files:
+          src/pkg/models.py: "x = 1\n"
+          tests/resources/transpile/plugins/intake/__init__.py: "\"\"\"A fixture plugin.\"\"\"\n"
+    invalid:
+      - files:
+          src/pkg/models.py: "x = 1\n"
+          src/pkg/__init__.py: ""
+    fixed:
+      - files:
+          src/pkg/models.py: "x = 1\n"
+          src/pkg/__init__.py: ""
+        expect:
+          src/pkg/models.py: "x = 1\n"
+      - files:
+          src/pkg/models.py: "x = 1\n"
+          src/pkg/sub/__init__.py: "\"\"\"The sub package.\"\"\"\n"
+        expect:
+          src/pkg/models.py: "x = 1\n"
+
+- id: ost.folder-vocabulary
+  message: "folders come from the lexicon: `core/` is `infra/`, `backends/`, `clients/` and `gateways/` are `providers/`"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src", "src/**"]
+    deny: ["core/", "backends/", "clients/", "gateways/"]
+    holding: {suffix: ".py"}
+  fix: {safety: none, reason: "what the folder held is infra, a provider or a class of its own, and only its author knows which"}
+  cases:
+    valid:
+      - files:
+          src/pkg/infra/context.py: "x = 1\n"
+      - files:
+          src/pkg/core/context.rs: "pub struct Context;\n"
+    invalid:
+      - files:
+          src/pkg/core/context.py: "x = 1\n"
+
+- id: ost.shared-word
+  message: "`common`, `utils`, `helpers` and `misc` are drawers, at every level: what two or more siblings read lives in `shared/` (`models/shared/`, `logic/domains/shared/`), the house's one word for it; what one reads moves beside it — rename `common` to `shared` when two or more read it, and count them as `natures.shared-serves` does"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src", "src/**"]
+    deny: ["common/", "common.py", "utils/", "utils.py", "helpers/", "helpers.py", "misc/", "misc.py"]
+  fix: {safety: none, reason: "whether two or more siblings read the piece, so it is shared, or one does and it moves beside it, is read from its importers"}
+  cases:
+    valid:
+      - files:
+          src/pkg/logic/domains/shared/basic.py: "class Basic: ...\n"
+          src/pkg/models/shared/catalog/edition.py: "class Edition: ...\n"
+    invalid:
+      - files:
+          src/pkg/logic/domains/common/basic.py: "class Basic: ...\n"
+      - files:
+          src/pkg/utils/text.py: "x = 1\n"
+      - files:
+          src/pkg/engines/helpers.py: "x = 1\n"
+      - files:
+          src/pkg/misc/x.py: "x = 1\n"
+
+- id: ost.no-toplevel-adapters
+  message: "no top-level `adapters/`: directly under the package it is `providers/adapters/`"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/*"]
+    deny: ["adapters/"]
+    remedy: {nest: providers}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - files:
+          src/pkg/providers/adapters/agui.py: "x = 1\n"
+    invalid:
+      - files:
+          src/pkg/adapters/agui.py: "x = 1\n"
+    fixed:
+      - files:
+          src/pkg/adapters/agui.py: "x = 1\n"
+          src/pkg/adapters/store/redis.py: "from pkg.adapters.agui import x\n"
+          src/pkg/app.py: "from pkg.adapters.store.redis import x\nimport pkg.adapters.agui\n"
+        expect:
+          src/pkg/providers/adapters/agui.py: "x = 1\n"
+          src/pkg/providers/adapters/store/redis.py: "from pkg.providers.adapters.agui import x\n"
+          src/pkg/app.py: "from pkg.providers.adapters.store.redis import x\nimport pkg.providers.adapters.agui\n"
+
+- id: ost.no-relative-import
+  message: "imports are absolute, spelled in full from the root: never `from .`"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check:
+    engine: ruff
+    code: TID252
+    remedy: absolute
+    settings:
+      lint.flake8-tidy-imports.ban-relative-imports: all
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "from pkg.sibling import thing\n"
+    invalid:
+      - "from ..parent import thing\n"
+      - "from . import thing\n"
+      - "from .sibling import thing\n"
+    fixed:
+      - path: src/pkg/sub/mod.py
+        code: "from . import thing\nfrom .sibling import other\nfrom ..parent import (\n    a,\n    b,\n)\n"
+        expect: "from pkg.sub import thing\nfrom pkg.sub.sibling import other\nfrom pkg.parent import (\n    a,\n    b,\n)\n"
+      - path: src/pkg/sub/__init__.py
+        code: "from .sibling import thing\n"
+        expect: "from pkg.sub.sibling import thing\n"
+
+- id: ost.module-level-import
+  message: "imports sit at module level: one inside a function hides a cycle, and the cycle is the bug"
+  tags: {law: "1", set: OST, principle: Rooted}
+  severity: error
+  check: {engine: ruff, code: PLC0415}
+  fix: {safety: none, reason: "ruff offers no fix: the import moves to the top only once the cycle it dodged is broken"}
+  cases:
+    valid:
+      - "import json\n\n\ndef load(text: str) -> object:\n    return json.loads(text)\n"
+    invalid:
+      - "def load(text: str) -> object:\n    import json\n\n    return json.loads(text)\n"
+
+- id: ost.no-global-stmt
+  message: "no `global`: module state is a branch of the state tree, never rebound from a function"
+  tags: {law: "22", set: OST, principle: Rooted}
+  severity: error
+  check: {engine: ruff, code: PLW0603, detail: true}
+  fix: {safety: none, reason: "ruff offers no fix: the rebound name has to become a branch of the state tree"}
+  cases:
+    valid:
+      - "def bump(count: int) -> int:\n    return count + 1\n"
+    invalid:
+      - "COUNT = 0\n\n\ndef bump() -> None:\n    global COUNT\n    COUNT += 1\n"
+
+- id: ost.private-lineage
+  formerly: [private-genealogy]
+  message: "a private method is `_<public>_<what>` or `_common_<what>`: it names the public it serves"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py"]
+  severity: error
+  check:
+    engine: members
+    lineage: {common: [common]}
+    hooks: [field_validator, model_validator, field_serializer, model_serializer, computed_field, validator, root_validator]
+  fix: {safety: none, reason: "which public a private serves is the author's to name, and the rename rewrites every caller"}
+  cases:
+    valid:
+      - |
+        class Framework:
+            def run(self): ...
+
+
+        class Kept(Framework):
+            def _run_fetch(self): ...
+            def _enter_pool(self): ...
+            def _common_log(self): ...
+            async def __aenter__(self): ...
+      - |
+        class Registered:
+            def _init_subclass_register(cls): ...
+            def __init_subclass__(cls): ...
+      - |
+        class Root:
+            def run(self): ...
+
+
+        class Middle(Root): ...
+
+
+        class Leaf(Middle):
+            def _run_fetch(self): ...
+      - |
+        class Cache:
+            @property
+            def _size_raw(self): ...
+            @staticmethod
+            async def _common_clock(): ...
+            def __run_fetch(self): ...
+            @property
+            def size(self): ...
+            def run(self): ...
+      - |
+        class Base:
+            def run(self): ...
+
+
+        class Checked(Base):
+            @field_validator("name")
+            def _name_strip(cls, value): ...
+      - |
+        from enum import StrEnum
+
+
+        class Wear(StrEnum):
+            ONE = "one"
+
+            def _holds_search(self): ...
+            def holds(self): ...
+      - |
+        from pydantic import BaseModel
+
+
+        class Model(BaseModel):
+            def _unjudged(self): ...
+      - "class Empty:\n    size: int = 1\n"
+    invalid:
+      - |
+        class Kept:
+            def _orphan(self): ...
+            def run(self): ...
+      - |
+        class Bare:
+            def _run(self): ...
+            def run(self): ...
+      - |
+        class Outer:
+            def run(self): ...
+
+            class Inner:
+                def _run_fetch(self): ...
+      - |
+        class Root:
+            def run(self): ...
+
+
+        class Leaf(Root):
+            @staticmethod
+            async def _go_fetch(): ...
+
+- id: ost.privates-first
+  message: "a class body holds its private methods first, its public ones after"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py"]
+  severity: error
+  check:
+    engine: members
+    order: privates-first
+    hooks: [field_validator, model_validator, field_serializer, model_serializer, computed_field, validator, root_validator]
+  fix: {safety: none, reason: "moving a method across a class body reorders its sections, which only its author lays out"}
+  cases:
+    valid:
+      - |
+        class Kept:
+            def _run_fetch(self): ...
+            def __init__(self): ...
+            def run(self): ...
+            def __repr__(self): ...
+      - |
+        class Checked(BaseModel):
+            def run(self): ...
+            @field_validator("name")
+            def _name_strip(cls, value): ...
+      - "class Empty:\n    size: int = 1\n"
+    invalid:
+      - |
+        class Kept:
+            def run(self): ...
+            def _run_late(self): ...
+      - |
+        from enum import StrEnum
+
+
+        class Wear(StrEnum):
+            ONE = "one"
+
+            def holds(self): ...
+            def _holds_search(self): ...
+      - |
+        class Sized:
+            @property
+            def size(self): ...
+            @property
+            def _size_raw(self): ...
+
+- id: ost.constants-on-top
+  message: "constants sit on top: no module-level assignment or `type` alias below the first class or function, but one whose value or annotation reads a definition above it (a runtime checker evaluates the annotation at assignment)"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: shape
+    constants: {top: true}
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "LIMIT: Final = 1\n\n\nclass A: ...\n"
+      - "\"\"\"Doc.\"\"\"\n\nimport a\n\nX = 1\ntype Alias = int\n\n\ndef run(): ...\n"
+      - |
+        class RiskWire:
+            @staticmethod
+            def key(value): ...
+
+
+        RISKS: Final = MappingProxyType({1: (("use", RiskWire.key),)})
+        FIELDS: Final = MappingProxyType({name: fact for codes in RISKS.values() for fact, name in codes})
+      - "async def lifespan(app): ...\n\n\napp = FastAPI(lifespan=lifespan)\n"
+      - "class ELogger: ...\n\n\nELogger = beartype(ELogger)\n"
+      - "class A: ...\n\n\ntype Alias = list[A]\n"
+      - "class A: ...\n\n\nif TYPE_CHECKING:\n    X = 1\n"
+      - "class TurnContext: ...\n\n\nTURN: Final[ContextVar[TurnContext | None]] = ContextVar('turn', default=None)\n"
+    invalid:
+      - "class A: ...\nX: Final = 1\n"
+      - "def run(): ...\n\n\ntype Alias = int\n"
+      - "class A: ...\n\n\nlogger = structlog.get_logger()\n"
+    fixed:
+      - code: "\"\"\"Doc.\"\"\"\n\nfrom typing import Final\n\nLIMIT: Final = 1\n\n\nclass A: ...\n\n\n### the second.\nX: Final = 2  # noqa: E501\n"
+        expect: "\"\"\"Doc.\"\"\"\n\nfrom typing import Final\n\nLIMIT: Final = 1\n### the second.\nX: Final = 2  # noqa: E501\n\n\nclass A: ...\n"
+      - code: "from typing import Final\n\n##### WIRES #####\n\n\nclass A: ...\n\n\nX: Final = 1\n\n\nclass B: ...\n\n\ntype Y = int\n"
+        expect: "from typing import Final\n\nX: Final = 1\ntype Y = int\n\n##### WIRES #####\n\n\nclass A: ...\n\n\nclass B: ...\n"
+      - code: "class A: ...\n\n\nX = 1\n"
+        expect: "X = 1\n\n\nclass A: ...\n"
+      - code: "\"\"\"Doc.\"\"\"\n\nfrom typing import Final\n\n##### SOURCES #####\n\n\nclass DocumentSource: ...\n\n\n##### PRODUCTS #####\n\n### the prefix of a product key.\nPRODUCT: Final[str] = \"product:\"\n\n\nclass CatalogSource: ...\n"
+        expect: "\"\"\"Doc.\"\"\"\n\nfrom typing import Final\n\n### the prefix of a product key.\nPRODUCT: Final[str] = \"product:\"\n\n##### SOURCES #####\n\n\nclass DocumentSource: ...\n\n\n##### PRODUCTS #####\n\n\nclass CatalogSource: ...\n"
+
+- id: ost.attributes-on-top
+  message: "a class's attributes sit above its first method, but one whose value reads a method above it"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: shape
+    body: {top: true}
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "class A:\n    \"\"\"Doc.\"\"\"\n\n    size: int = 1\n\n    def run(self): ...\n"
+      - "class A:\n    def run(self): ...\n\n    __call__ = run\n"
+      - "class A:\n    def _size_get(self): ...\n\n    size = property(_size_get)\n"
+      - "class A:\n    def run(self): ...\n\n    class Inner:\n        x = 1\n"
+    invalid:
+      - "class A:\n    def run(self): ...\n\n    size: int = 1\n"
+      - "class A:\n    def run(self): ...\n\n    class Inner:\n        def run(self): ...\n\n        size = 1\n"
+    fixed:
+      - code: "class A:\n    \"\"\"Doc.\"\"\"\n\n    def run(self): ...\n\n    ### the size.\n    size: int = 1\n"
+        expect: "class A:\n    \"\"\"Doc.\"\"\"\n\n    ### the size.\n    size: int = 1\n\n    def run(self): ...\n"
+      - code: "class A:\n    def run(self): ...\n\n    size = 1\n"
+        expect: "class A:\n    size = 1\n\n    def run(self): ...\n"
+      - code: "class A:\n    limit = 2\n\n    def run(self): ...\n\n    def close(self): ...\n\n    size = 1\n"
+        expect: "class A:\n    limit = 2\n    size = 1\n\n    def run(self): ...\n\n    def close(self): ...\n"
+
+- id: ost.class-sections
+  message: "a class with private and public methods heads them `##### PRIVATE #####` and `##### PUBLIC #####`, split by a 60-`#` rule"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: shape
+    body:
+      preamble: [__new__, __init__, __post_init__, __init_subclass__]
+      split: {private: "##### PRIVATE #####", public: "##### PUBLIC #####", rule: "############################################################"}
+  fix: {safety: unsafe}
+  cases:
+    valid:
+      - |
+        X: Final = 1
+
+
+        class A:
+            """Doc."""
+
+            def __init__(self): ...
+
+            ##### PRIVATE #####
+
+            def _run_x(self): ...
+
+            ############################################################
+
+            ##### PUBLIC #####
+
+            def run(self):
+                """Run."""
+      - "class A:\n    def _run_x(self): ...\n\n    def __init__(self): ...\n"
+      - "class A:\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+    invalid:
+      - |
+        class A:
+            ##### PRIVATE #####
+
+            def _run_x(self): ...
+
+            ############################################################
+
+            ##### PUBLIC #####
+
+            def run(self): ...
+
+            def _run_y(self): ...
+      - "class A:\n    def _run_x(self): ...\n\n    def run(self): ...\n"
+      - |
+        class A:
+            ##### PRIVATE #####
+
+            def _run_x(self): ...
+
+            ##### PUBLIC #####
+
+            def run(self): ...
+      - |
+        class A:
+            ##### PRIVATE METHODS #####
+
+            def _run_x(self): ...
+
+            ############################################################
+
+            ##### PUBLIC METHODS #####
+
+            def run(self): ...
+    fixed:
+      - code: |
+          class A:
+              """Doc."""
+
+              def __init__(self): ...
+
+              def run(self):
+                  """Run."""
+
+              ### the size, raw.
+              @property
+              def _run_x(self): ...
+        expect: |
+          class A:
+              """Doc."""
+
+              def __init__(self): ...
+
+              ##### PRIVATE #####
+
+              ### the size, raw.
+              @property
+              def _run_x(self): ...
+
+              ############################################################
+
+              ##### PUBLIC #####
+
+              def run(self):
+                  """Run."""
+      - code: |
+          class A:
+              ##### PRIVATE METHODS #####
+
+              def _run_x(self): ...
+
+              ##### PUBLIC METHODS #####
+
+              def run(self): ...
+
+              def __aenter__(self): ...
+        expect: |
+          class A:
+              ##### PRIVATE #####
+
+              def _run_x(self): ...
+
+              ############################################################
+
+              ##### PUBLIC #####
+
+              def run(self): ...
+
+              def __aenter__(self): ...
+
+- id: ost.public-section
+  message: "a class of more than two public methods and no private one heads them `##### PUBLIC #####`"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: shape
+    body:
+      preamble: [__new__, __init__, __post_init__, __init_subclass__, __enter__, __exit__, __aenter__, __aexit__]
+      alone: {public: "##### PUBLIC #####", least: 3}
+  fix: {safety: safe}
+  cases:
+    valid:
+      - "class Latency:\n    def __init__(self) -> None: ...\n\n    def __enter__(self) -> None: ...\n\n    def __exit__(self, *args: object) -> None: ...\n\n    @property\n    def seconds(self) -> float: ...\n"
+      - "class A:\n    def __init__(self): ...\n\n    ##### PUBLIC #####\n\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+      - "class A:\n    def __init__(self): ...\n\n    def run(self): ...\n\n    def close(self): ...\n"
+      - "class A:\n    def _run_x(self): ...\n\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+      - "class A:\n    @property\n    def size(self): ...\n\n    @size.setter\n    def size(self, value): ...\n\n    def run(self): ...\n"
+    invalid:
+      - "class A:\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+      - "class A:\n    ##### PUBLIC METHODS #####\n\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+    fixed:
+      - code: "class A:\n    \"\"\"Doc.\"\"\"\n\n    def __init__(self): ...\n\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+        expect: "class A:\n    \"\"\"Doc.\"\"\"\n\n    def __init__(self): ...\n\n    ##### PUBLIC #####\n\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+      - code: "class A:\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+        expect: "class A:\n    ##### PUBLIC #####\n\n    def run(self): ...\n\n    def close(self): ...\n\n    def open(self): ...\n"
+
+- id: ost.class-docstring
+  message: "every class says what it is: a public class has a docstring"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check: {engine: ruff, code: D101}
+  fix: {safety: none, reason: "a docstring is its author's: only they know what the class is"}
+  cases:
+    valid:
+      - "class A:\n    \"\"\"An A.\"\"\"\n"
+      - "class _Hidden: ...\n"
+    invalid:
+      - "class A: ...\n"
+
+- id: ost.private-class-docstring
+  message: "every class says what it is, the private ones too: a class named `_Name` opens with a docstring (ruff's D101 reads public classes only)"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: class_definition
+      has: {field: name, regex: '^_'}
+      not:
+        has:
+          field: body
+          has: {kind: expression_statement, nthChild: 1, has: {kind: string}}
+  fix: {safety: none, reason: "a docstring is its author's: only they know what the class is"}
+  cases:
+    valid:
+      - "class _Hidden:\n    \"\"\"A hidden thing.\"\"\"\n"
+      - "class A: ...\n"
+      - "class _Hidden:\n    \"\"\"A hidden thing.\"\"\"\n\n    x: int = 1\n"
+    invalid:
+      - "class _Hidden: ...\n"
+      - "class _Hidden:\n    x: int = 1\n"
+      - "class _Hidden:\n    x: int = 1\n\n    \"\"\"Not first.\"\"\"\n"
+
+- id: ost.method-docstring
+  message: "every public method says what it does: it has a docstring (an `@overload`, a setter and a `Protocol` stub whose body is `...` are exempt: its class documents it)"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: ruff
+    code: D102
+    exempt:
+      rule:
+        kind: function_definition
+        inside: {kind: class_definition, has: {field: superclasses, regex: '\bProtocol\b'}, stopBy: end}
+        has: {field: body, kind: block, regex: '^\.\.\.$'}
+  fix: {safety: none, reason: "a docstring is its author's: only they know what the method does"}
+  cases:
+    valid:
+      - "class A:\n    \"\"\"An A.\"\"\"\n\n    def run(self) -> None:\n        \"\"\"Run.\"\"\"\n\n    def _run_x(self) -> None: ...\n"
+      - |
+        from typing import overload
+
+
+        class A:
+            """An A."""
+
+            @overload
+            def get(self, key: int) -> int: ...
+            @overload
+            def get(self, key: str) -> str: ...
+            def get(self, key: int | str) -> int | str:
+                """The value of a key."""
+                return key
+
+            @property
+            def size(self) -> int:
+                """The size."""
+                return 1
+
+            @size.setter
+            def size(self, value: int) -> None: ...
+      - |
+        from typing import Protocol
+
+
+        class RunPort(Provider, Protocol):
+            """What runs."""
+
+            async def run(self, key: str) -> bytes: ...
+            def stop(self) -> None:
+                ...
+    invalid:
+      - "class A:\n    \"\"\"An A.\"\"\"\n\n    def run(self) -> None: ...\n"
+      - "class P(Protocol):\n    \"\"\"A P.\"\"\"\n\n    def run(self) -> int:\n        return 1\n"
+
+- id: ost.state-mirrors-layer
+  message: "a layer's state branch names only what exists in the layer it stands for: each attribute of `<Layer>State` in `state/<layer>.py` is a module or a folder of `<layer>/`, never a ghost branch; an attribute typed by a class imported from outside the package (a dependency's entity, built at the root) is lent, and owes no module; an attribute typed by a class declared in the same file is a sub-branch, which still names a module or a folder of the layer, and whose own attributes are judged the same way against that folder, down as far as the folders go; a sub-branch whose every attribute is lent is itself lent; a mapping (`Mapping`, `MutableMapping`, `dict`, `MappingProxyType`) is judged by its values alone, its key is an index and never a branch, so `Mapping[Graph, Viewer]` is lent when `Viewer` is a dependency's, whatever `Graph` is"
+  tags: {law: "22", set: OST, principle: Rooted}
+  scope:
+    include: ["src/*/state/*.py"]
+    exclude: ["src/*/state/providers.py", "src/*/state/process.py"]
+  severity: warning
+  check:
+    engine: parity
+    names: {class: "{Stem}State", of: attributes}
+    entries: {stem: true, exclude: [ports, models]}
+    relation: names-in-entries
+  fix: {safety: none, reason: "a ghost branch is a module not yet written or a name gone stale, and only its author knows which"}
+  cases:
+    valid:
+      - files:
+          src/pkg/state/engines.py: "class EnginesState:\n    cache: CacheEngine\n    lock: LockEngine\n"
+          src/pkg/engines/cache.py: "class CacheEngine: ...\n"
+          src/pkg/engines/lock.py: "class LockEngine: ...\n"
+          src/pkg/engines/helper.py: "x = 1\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    memory: MemoryState\n"
+          src/pkg/logic/memory/archive/find.py: "class FindRunner: ...\n"
+      - files:
+          src/pkg/state/processors.py: "from findrlib.processors.document import DocumentProcessor\n\n\nclass ProcessorsState:\n    doc: DocumentProcessor\n    scan: ScanProcessor\n"
+          src/pkg/processors/scan.py: "class ScanProcessor: ...\n"
+      - files:
+          src/pkg/state/engines.py: "class EnginesState:\n    cache: CacheEngine\n\n\nclass CacheState:\n    ghost: int\n"
+          src/pkg/engines/cache.py: "class CacheEngine: ...\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    memory: MemoryState\n    infra: LogicInfraState | None\n\n\nclass LogicInfraState:\n    graph: GraphRunner\n    sale: SaleRunner\n"
+          src/pkg/logic/memory/find.py: "class FindRunner: ...\n"
+          src/pkg/logic/infra/graph.py: "class GraphRunner: ...\n"
+          src/pkg/logic/infra/sale/runner.py: "class SaleRunner: ...\n"
+          src/pkg/logic/infra/ports.py: "class SalePort: ...\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    infra: InfraState\n\n\nclass InfraState:\n    sale: SaleState\n\n\nclass SaleState:\n    runner: SaleRunner\n"
+          src/pkg/logic/infra/sale/runner.py: "class SaleRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "from findrlib.ports.model import ChatPort\n\n\nclass LogicState:\n    infra: InfraState\n\n\nclass InfraState:\n    chat: ChatPort\n    sale: SaleRunner\n"
+          src/pkg/logic/infra/sale.py: "class SaleRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "from collections.abc import Mapping\nfrom findrlib.ports.view import Viewer\nfrom pkg.logic.graph import Graph\n\n\nclass LogicState:\n    viewers: Mapping[Graph, Viewer]\n    memory: MemoryState\n"
+          src/pkg/logic/memory/find.py: "class FindRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "from collections.abc import Mapping\nfrom findrlib.ports.view import Viewer\nfrom pkg.logic.graph import Graph\n\n\nclass LogicState:\n    viewers: Mapping[Graph, Mapping[Graph, Viewer]] | None\n"
+    invalid:
+      - files:
+          src/pkg/state/logic.py: "from collections.abc import Mapping\nfrom pkg.logic.graph import Graph, Viewer\n\n\nclass LogicState:\n    viewers: Mapping[Graph, Viewer]\n"
+          src/pkg/logic/memory/find.py: "class FindRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "from collections.abc import Mapping\nfrom findrlib.ports.view import Viewer\nfrom pkg.logic.graph import Graph\n\n\nclass LogicState:\n    viewers: Mapping[Viewer, Graph]\n"
+          src/pkg/logic/memory/find.py: "class FindRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    infra: InfraState\n\n\nclass InfraState:\n    graph: GraphRunner\n    ghost: GhostRunner\n"
+          src/pkg/logic/infra/graph.py: "class GraphRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "from findrlib.ports.model import ChatPort\n\n\nclass LogicState:\n    infra: InfraState\n\n\nclass InfraState:\n    chat: ChatPort\n    ghost: GhostRunner\n"
+          src/pkg/logic/infra/graph.py: "class GraphRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    ghost: GhostState\n\n\nclass GhostState: ...\n"
+          src/pkg/logic/infra/graph.py: "class GraphRunner: ...\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    ghost: InfraState\n\n\nclass InfraState:\n    graph: GraphRunner\n"
+          src/pkg/logic/infra/graph.py: "class GraphRunner: ...\n"
+      - files:
+          src/pkg/state/processors.py: "from pkg.processors.ghost import GhostProcessor\n\n\nclass ProcessorsState:\n    ghost: GhostProcessor\n"
+          src/pkg/processors/scan.py: "class ScanProcessor: ...\n"
+      - files:
+          src/pkg/state/engines.py: "class EnginesState:\n    models: int\n"
+          src/pkg/engines/models.py: "class Spec: ...\n"
+      - files:
+          src/pkg/state/logic.py: "class LogicState:\n    memory: MemoryState\n    ghost: Ghost\n"
+          src/pkg/logic/memory/find.py: "class FindRunner: ...\n"
+      - files:
+          src/pkg/state/engines.py: "def build() -> None: ...\n"
+          src/pkg/engines/cache.py: "class CacheEngine: ...\n"
+      - files:
+          src/pkg/state/engines.py: "class EnginesState:\n    cache: CacheEngine\n"
+
+- id: ost.state-mirrors-providers
+  message: "the providers branch is cut by category of service, as the ports are: each attribute of `ProvidersState` in `state/providers.py` is a category of `ports/providers/<category>.py`, never a nature (`drivers`, `adapters`) nor a ghost; a provider's nature is its `ProviderSpec`, so swapping a driver for an adapter moves no branch; an attribute typed by a class imported from outside the package is lent, and owes no category; so is a sub-branch declared in the same file, not empty, whose every attribute is lent (a category a dependency provides whole), while one that mixes its own with lent attributes is not"
+  tags: {law: "22", set: OST, principle: Rooted}
+  scope:
+    include: ["src/*/state/providers.py"]
+  severity: warning
+  check:
+    engine: parity
+    names: {class: ProvidersState, of: attributes}
+    entries: {glob: "src/*/ports/providers/*.py", exclude: [base]}
+    relation: names-in-entries
+  fix: {safety: none, reason: "a ghost branch is a category not yet declared or a name gone stale, and only its author knows which"}
+  cases:
+    valid:
+      - files:
+          src/pkg/state/providers.py: "class ProvidersState:\n    store: StoreProvider\n    speech: SpeechProvider\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+          src/pkg/ports/providers/speech.py: "class TranscribePort: ...\n"
+          src/pkg/ports/providers/base.py: "class Provider: ...\n"
+      - files:
+          src/pkg/state/providers.py: "from findrlib.providers.drivers.archive import ArchiveDriver\n\n\nclass ProvidersState:\n    archive: ArchiveDriver | None\n    store: StoreProvider\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+      - files:
+          src/pkg/state/providers.py: "from findrlib.ports.providers.model import ChatPort, DecidePort\n\n\nclass ProvidersState:\n    model: ModelState\n    store: StoreProvider\n\n\nclass ModelState:\n    chat: ChatPort\n    decide: DecidePort\n    fallback: ChatPort | None\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+    invalid:
+      - files:
+          src/pkg/state/providers.py: "from findrlib.ports.providers.model import ChatPort\n\n\nclass ProvidersState:\n    model: ModelState\n\n\nclass ModelState:\n    chat: ChatPort\n    mine: MineProvider\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+      - files:
+          src/pkg/state/providers.py: "class ProvidersState:\n    model: ModelState\n\n\nclass ModelState: ...\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+      - files:
+          src/pkg/state/providers.py: "class ProvidersState:\n    drivers: DriversState\n    store: StoreProvider\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+      - files:
+          src/pkg/state/providers.py: "class ProvidersState:\n    ghost: GhostProvider\n"
+          src/pkg/ports/providers/store.py: "class DatabasePort: ...\n"
+
+- id: ost.state-mirrors-process
+  message: "the process state holds one branch per layer: each attribute of `ProcessState` in `state/process.py` is another module of `state/`, never a ghost, `api` included (`state/api.py` holds the `ApiState` mirroring `api/`; the framework's own state lives in `api/`, never in `state/`); `process` is not its own branch"
+  tags: {law: "22", set: OST, principle: Rooted}
+  scope:
+    include: ["src/*/state/process.py"]
+  severity: warning
+  check:
+    engine: parity
+    names: {class: ProcessState, of: attributes}
+    entries: {beside: true}
+    relation: names-in-entries
+  fix: {safety: none, reason: "a ghost branch is a layer whose state module is not yet written or a name gone stale, and only its author knows which"}
+  cases:
+    valid:
+      - files:
+          src/pkg/state/process.py: "class ProcessState:\n    engines: Branch[EnginesState]\n    logic: Branch[LogicState]\n"
+          src/pkg/state/engines.py: "class EnginesState: ...\n"
+          src/pkg/state/logic.py: "class LogicState: ...\n"
+      - files:
+          src/pkg/state/process.py: "class ProcessState:\n    engines: Branch[EnginesState]\n    api: Branch[ApiState]\n"
+          src/pkg/state/engines.py: "class EnginesState: ...\n"
+          src/pkg/state/api.py: "class ApiState: ...\n"
+    invalid:
+      - files:
+          src/pkg/state/process.py: "class ProcessState:\n    engines: Branch[EnginesState]\n    api: Branch[ApiState]\n"
+          src/pkg/state/engines.py: "class EnginesState: ...\n"
+      - files:
+          src/pkg/state/process.py: "class ProcessState:\n    engines: Branch[EnginesState]\n    ghost: Branch[GhostState]\n"
+          src/pkg/state/engines.py: "class EnginesState: ...\n"
+      - files:
+          src/pkg/state/process.py: "class ProcessState:\n    engines: Branch[EnginesState]\n    providers: Branch[ProvidersState]\n"
+          src/pkg/state/engines.py: "class EnginesState: ...\n"
+
+- id: ost.tests-mirror-src
+  message: "the tests mirror the source tree: a unit or integration test lives where its module does, `tests/<tier>/<pkg>/a/test_b.py` for `src/<pkg>/a/b.py`, its stem the module's own — `test_b_extra.py` names no module, its scenarios are tests of `test_b.py` (a project allows the exceptions in `[tool.law.profiles.test] exempt = [...]`; a parity or gate test, `test_parity`, `test_dead`, `test_categories`, `test_purity`, `test_contract`, `test_imports`, mirrors nothing)"
+  tags: {law: "1", set: [OST, KATOPTRON], principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["tests/unit/**", "tests/integration/**"]
+    mirror: {tiers: [tests/unit, tests/integration], sources: [src], exact: true, by: test, exempt: ["test_parity*.py", "test_dead*.py", "test_categories*.py", "test_purity*.py", "test_contract*.py", "test_imports*.py"]}
+  fix: {safety: none, reason: "whether the test moves, is renamed or tests a module that was never written is the author's"}
+  cases:
+    valid:
+      - files:
+          src/pkg/providers/drivers/blob/gcs.py: "x = 1\n"
+          tests/unit/pkg/providers/drivers/blob/test_contract.py: "async def test_contract_every_brand_meets_the_port(): ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/unit/pkg/a/test_b.py: "async def test_b() -> None: ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/unit/pkg/a/test_b.py: "async def test_b_extra() -> None: ...\n"
+          tests/integration/pkg/a/test_b.py: "async def test_b() -> None: ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/unit/pkg/a/conftest.py: "x = 1\n"
+          tests/unit/pkg/a/confmodels.py: "x = 1\n"
+          tests/unit/test_taxonomy.py: "async def test_taxonomy() -> None: ...\n"
+          tests/unit/gates/test_engine.py: "async def test_engine() -> None: ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/acceptance/pkg/anything/test_whole.py: "async def test_whole() -> None: ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/unit/pkg/api/lifespan/test_parity.py: "async def test_parity() -> None: ...\n"
+          tests/unit/pkg/test_dead.py: "async def test_dead() -> None: ...\n"
+          tests/unit/pkg/systems/kanon/test_categories.py: "async def test_categories() -> None: ...\n"
+          tests/unit/pkg/test_imports.py: "async def test_imports_absolute() -> None: ...\n"
+    invalid:
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/unit/pkg/a/test_b_extra.py: "async def test_b_extra() -> None: ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/unit/pkg/a/test_gone.py: "async def test_gone() -> None: ...\n"
+      - files:
+          src/pkg/a/b.py: "x = 1\n"
+          tests/integration/pkg/z/test_b.py: "async def test_b() -> None: ...\n"
+      - files:
+          src/pkg/a/c/d.py: "x = 1\n"
+          tests/unit/pkg/a/test_c_d.py: "async def test_c_d() -> None: ...\n"
+      - files:
+          src/pkg/a/c/d.py: "x = 1\n"
+          tests/unit/pkg/a/test_c.py: "async def test_c() -> None: ...\n"
+
+- id: ost.ops-names
+  message: "a function of `ops/<category>.py` carries the category's own word as prefix, never its verb: `ops/lexical.py` holds `lexical_fold`, `ops/parser.py` `parser_date`, `ops/file.py` `file_scan`, never `fold`, `parse_date`; a function that belongs to another category moves to that category's module"
+  tags: {law: "1", set: [OST, GENOS], principle: Rooted}
+  scope:
+    include: ["src/*/ops/*.py"]
+  severity: error
+  check:
+    engine: shape
+    functions: {name: "{{stem}_*,_{stem}_*}"}
+  fix: {safety: none, reason: "the scope word after the category is the author's to choose, and a function of another category moves module"}
+  cases:
+    valid:
+      - path: src/pkg/ops/repo.py
+        code: "def repo_clone(url: str) -> str: ...\n\n\ndef _repo_sha(path: str) -> str: ...\n"
+      - path: src/pkg/ops/mask.py
+        code: "def mask_text(text: str) -> str: ...\n\n\ndef mask_card(card: str) -> str: ...\n"
+      - path: src/pkg/ops/date.py
+        code: "def date_years(start: Date, end: Date) -> int: ...\n"
+    invalid:
+      - path: src/pkg/ops/mask.py
+        code: "def redact(text: str) -> str: ...\n"
+      - path: src/pkg/ops/mask.py
+        code: "def mask(text: str) -> str: ...\n"
+      - path: src/pkg/ops/parser.py
+        code: "def parse_date(text: str) -> Date: ...\n"
+
+- id: ost.ops-names-nested
+  message: "a function of a stratified category, `ops/<category>/<what>.py`, carries the category then the module: `ops/pattern/date.py` holds `pattern_date`, `pattern_date_years`, never `date_years` nor `parse_date`"
+  tags: {law: "1", set: [OST, GENOS], principle: Rooted}
+  scope:
+    include: ["src/*/ops/*/*.py"]
+  severity: error
+  check:
+    engine: shape
+    functions: {name: "{dir}_{stem}*"}
+  fix: {safety: none, reason: "the scope word after the module is the author's to choose, and a function of another category moves module"}
+  cases:
+    valid:
+      - path: src/pkg/ops/pattern/date.py
+        code: "def pattern_date(text: str) -> Date: ...\n\n\ndef pattern_date_years(start: Date, end: Date) -> int: ...\n"
+    invalid:
+      - path: src/pkg/ops/pattern/date.py
+        code: "def date_years(start: Date, end: Date) -> int: ...\n"
+      - path: src/pkg/ops/pattern/date.py
+        code: "def parse_date(text: str) -> Date: ...\n"
+
+- id: ost.ops-depth
+  message: "`ops/` stratifies once: a category folder, `ops/<category>/<what>.py`, holds one-word modules and no folder — a deeper tree is a second stratification, and the module that would carry it is a new category or a longer name"
+  tags: {law: "1", set: [OST, GENOS], principle: Rooted}
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/*/ops/*"]
+    allow: ["*.py"]
+  fix: {safety: none, reason: "which module the deeper files fold into, or whether they are a category of their own, is the author's to say"}
+  cases:
+    valid:
+      - files:
+          src/pkg/ops/pattern/date.py: "def pattern_date(text: str) -> Date: ...\n"
+          src/pkg/ops/pattern/text.py: "def pattern_text(text: str) -> str: ...\n"
+    invalid:
+      - files:
+          src/pkg/ops/pattern/sub/date.py: "def pattern_sub_date(text: str) -> Date: ...\n"
+
+- id: ost.ops-category
+  message: "a module or a folder of `ops/` names a category of the house's closed registry (algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, registry, snap, tui, wrappers — e-arkhetypo common, docs/index.md): `ops/parser.py`, `ops/pattern/`, never `ops/net.py`, `ops/money.py` or `ops/text.py`; what a module holds joins the category it is, and a new category is a decision recorded in the registry first, then declared in `[tool.law.profiles.op] categories` (`[profiles.op]` in law.toml)"
+  tags: {law: "1", set: [OST, GENOS], principle: Rooted}
+  scope:
+    include: ["src/**"]
+  severity: error
+  check:
+    engine: tree
+    dirs: ["src/*/ops"]
+    only: ["*/", "*.py"]
+    categories: [op]
+  fix: {safety: none, reason: "which category a module's tools belong to, or whether they are agnostic at all, is read from what they do"}
+  cases:
+    valid:
+      - files:
+          src/pkg/ops/parser.py: "def parser_date(text: str) -> Date: ...\n"
+          src/pkg/ops/pattern/money.py: "def money_amount(text: str) -> Decimal: ...\n"
+    invalid:
+      - files:
+          src/pkg/ops/money.py: "def money_amount(text: str) -> Decimal: ...\n"
+      - files:
+          src/pkg/ops/text/fold.py: "def fold_text(text: str) -> str: ...\n"
+
+- id: ost.ops-class
+  message: "a class of `ops/<category>.py` carries its category as surname, in PascalCase: `ops/parser.py` holds `DateParser`, `ops/file.py` `<X>File`, `ops/snap.py` `GallerySnap`; a class of another category moves to that category's module"
+  tags: {law: "1", set: [OST, GENOS], principle: Rooted}
+  scope:
+    include: ["src/*/ops/*.py"]
+  severity: warning
+  check:
+    engine: shape
+    classes: {name: "{*{Stem},*{Single}}"}
+  fix: {safety: none, reason: "renaming a class reaches every importer, and a class of another category moves module: the author's call"}
+  cases:
+    valid:
+      - path: src/pkg/ops/wrappers.py
+        code: "class LatencyWrapper: ...\n"
+      - path: src/pkg/ops/parser.py
+        code: "class DateParser: ...\n"
+      - path: src/pkg/ops/snap.py
+        code: "class GallerySnap: ...\n"
+    invalid:
+      - path: src/pkg/ops/file.py
+        code: "class FileFinder: ...\n"
+      - path: src/pkg/ops/parser.py
+        code: "class DateOperator: ...\n"
+
+- id: ost.ops-class-nested
+  message: "a class of a stratified category, `ops/<category>/<name>.py`, still carries the category as surname: `ops/pattern/date.py` holds `DatePattern`, never `DateParser` nor `Date`"
+  tags: {law: "1", set: [OST, GENOS], principle: Rooted}
+  scope:
+    include: ["src/*/ops/*/*.py"]
+  severity: warning
+  check:
+    engine: shape
+    classes: {name: "*{Dir}"}
+  fix: {safety: none, reason: "renaming a class reaches every importer, and a class of another category moves module: the author's call"}
+  cases:
+    valid:
+      - path: src/pkg/ops/pattern/date.py
+        code: "class DatePattern: ...\n"
+    invalid:
+      - path: src/pkg/ops/pattern/date.py
+        code: "class DateParser: ...\n"
+
+- id: ost.agnostic-outside-ops
+  message: "agnostic logic lives in `ops/`: hashing, Unicode folding, compression and keyed digests read no domain (a bare `base64` call at a wire border is no tool, and is let through), and written in the business they are written twice, a text fold here and a digest there, each a little different; move the tool to its category, `ops/hash.py`, `ops/crypto.py`, `ops/lexical.py`, and call it — but a digest or a key already persisted, sent or checkpointed must not change a byte when it moves"
+  tags: {law: "1", set: OST, principle: Rooted}
+  scope:
+    include: ["src/**/*.py"]
+    exclude: ["src/*/ops/**", "**/bank.py", "**/bank/**"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: import_statement
+          has: {kind: dotted_name, regex: '^(hashlib|hmac|unicodedata|zlib)$'}
+        - kind: import_from_statement
+          has: {field: module_name, regex: '^(hashlib|hmac|unicodedata|zlib)$'}
+  fix: {safety: none, reason: "some digests are persisted, sent or checkpointed and must not change a byte; which tool joins which category is read from what it does"}
+  cases:
+    valid:
+      - path: src/pkg/ops/hash.py
+        code: "import hashlib\n\n\ndef hash_content(data: bytes) -> str: ...\n"
+      - path: src/pkg/logic/forms/fold.py
+        code: "from pkg.ops.lexical import lexical_fold\n"
+      - path: src/pkg/providers/drivers/gate/identity/jwks/driver.py
+        code: "import base64\n"
+    invalid:
+      - path: src/pkg/logic/forms/fold.py
+        code: "import unicodedata\n"
+      - path: src/pkg/engines/cache/engine.py
+        code: "from hashlib import sha256\n"

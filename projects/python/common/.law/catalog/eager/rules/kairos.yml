@@ -1,0 +1,245 @@
+- id: kairos.no-orphan-task
+  message: "no orphan tasks: a task belongs to a TaskGroup, or its reference is kept"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: RUF006}
+  fix: {safety: none, reason: "ruff offers no fix: which group owns the task is the author's"}
+  cases:
+    valid:
+      - "import asyncio\n\n\nasync def run() -> None:\n    async with asyncio.TaskGroup() as group:\n        group.create_task(run())\n"
+    invalid:
+      - "import asyncio\n\n\nasync def run() -> None:\n    asyncio.create_task(run())\n"
+
+- id: kairos.bounded-queue
+  message: "a queue is bounded: `Queue(maxsize=...)` is the backpressure, and an unbounded one grows under a slow consumer"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: call
+      has: {field: function, regex: '^((asyncio|queue)\.)?(Queue|LifoQueue|PriorityQueue)(\[.*\])?$'}
+      any:
+        - has: {field: arguments, regex: '^\(\s*\)$'}
+        - has: {field: arguments, regex: '^\(\s*(maxsize\s*=\s*)?(0|-\s*\d+)\s*,?\s*\)$'}
+  fix: {safety: none, reason: "the bound is the producer's pace: too small stalls it, too large hides the slow consumer, and only the author knows the flow"}
+  cases:
+    valid:
+      - "q: asyncio.Queue[Item] = asyncio.Queue(maxsize=100)"
+      - "q = Queue(100)"
+      - "q = asyncio.PriorityQueue(maxsize=size)"
+      - "q = asyncio.Queue[int](maxsize=100)"
+      - "q = asyncio.Queue(maxsize=n)"
+    invalid:
+      - "q = asyncio.Queue()"
+      - "q: Queue[Item] = Queue()"
+      - "q = asyncio.PriorityQueue()"
+      - "q = asyncio.Queue[int]()"
+      - "q = asyncio.Queue(maxsize=0)"
+      - "q = asyncio.Queue(0)"
+      - "q = asyncio.Queue(maxsize=-1)"
+
+- id: kairos.no-nested-wait-for
+  message: "never nest wait_for: one deadline over the whole block is `async with asyncio.timeout(...)`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: call
+      has: {field: function, regex: '^(asyncio\.)?wait_for$'}
+      inside:
+        kind: call
+        has: {field: function, regex: '^(asyncio\.)?wait_for$'}
+        stopBy: end
+  fix: {safety: none, reason: "the inner and the outer deadline may differ, and which one the block keeps is the author's to say"}
+  cases:
+    valid:
+      - "async def run() -> None:\n    await asyncio.wait_for(fetch(), 5)\n"
+      - "async def run() -> None:\n    async with asyncio.timeout(5):\n        await fetch()\n"
+    invalid:
+      - "async def run() -> None:\n    await asyncio.wait_for(asyncio.wait_for(fetch(), 1), 5)\n"
+      - "async def run() -> None:\n    await wait_for(wait_for(fetch(), 1), 5)\n"
+
+- id: kairos.no-method-cache
+  message: "no @cache or @lru_cache on a method: it keys on self and the instance never dies; a module-level function of the fields, or cached_property"
+  tags: {law: "19", set: KAIROS, principle: Asynchronous}
+  scope:
+    include: ["src/**/*.py", "scripts/**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: decorated_definition
+      inside: {kind: block, inside: {kind: class_definition}}
+      has: {kind: decorator, regex: '^@(functools\.)?(cache|lru_cache)\b'}
+      not:
+        has: {kind: decorator, regex: '^@(staticmethod|classmethod)\b'}
+  fix: {safety: none, reason: "which fields the value really reads, and so the pure function it becomes, is the author's to name"}
+  cases:
+    valid:
+      - "@cache\ndef load(path: str) -> bytes: ...\n"
+      - "class Store:\n    @cached_property\n    def size(self) -> int: ...\n"
+      - "class Store:\n    @staticmethod\n    @cache\n    def parse(text: str) -> int: ...\n"
+      - "class Store:\n    @classmethod\n    @cache\n    def hints(cls) -> tuple[str, ...]: ...\n"
+    invalid:
+      - "class Store:\n    @cache\n    def size(self) -> int: ...\n"
+      - "class Store:\n    @functools.lru_cache(maxsize=32)\n    def size(self) -> int: ...\n"
+      - "class Store:\n    @lru_cache\n    async def size(self) -> int: ...\n"
+
+- id: kairos.no-blocking-http
+  message: "the loop never blocks: an async function calls HTTP through an async client (`httpx.AsyncClient`, `aiohttp`), never `requests` or `urllib`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC210}
+  fix: {safety: none, reason: "ruff offers no fix: the async client, its session and its lifetime are the author's to choose"}
+  cases:
+    valid:
+      - "import httpx\n\n\nasync def fetch(url: str) -> bytes:\n    async with httpx.AsyncClient() as client:\n        return (await client.get(url)).content\n"
+      - "import requests\n\n\ndef fetch(url: str) -> bytes:\n    return requests.get(url).content\n"
+    invalid:
+      - "import requests\n\n\nasync def fetch(url: str) -> bytes:\n    return requests.get(url).content\n"
+
+- id: kairos.no-blocking-httpx
+  message: "the loop never blocks: a sync `httpx.Client` waits for the answer; an async function awaits a call of an `httpx.AsyncClient`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC212}
+  fix: {safety: none, reason: "ruff offers no fix: the async client, its session and its lifetime are the author's to choose"}
+  cases:
+    valid:
+      - "import httpx\n\n\nasync def fetch(url: str) -> bytes:\n    async with httpx.AsyncClient() as client:\n        return (await client.get(url)).content\n"
+      - "import httpx\n\n\ndef fetch(url: str) -> bytes:\n    client = httpx.Client()\n    return client.get(url).content\n"
+    invalid:
+      - "import httpx\n\n\nasync def fetch(url: str) -> bytes:\n    client = httpx.Client()\n    return client.get(url).content\n"
+
+- id: kairos.no-blocking-spawn
+  message: "the loop never blocks: an async function starts a process with `await asyncio.create_subprocess_exec(...)`, never `subprocess.Popen` or `os.popen`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC220}
+  fix: {safety: none, reason: "ruff offers no fix: the pipes, the awaits on the process and its cleanup change with the call"}
+  cases:
+    valid:
+      - "import asyncio\n\n\nasync def start() -> None:\n    await asyncio.create_subprocess_exec('ls')\n"
+      - "import subprocess\n\n\ndef start() -> None:\n    subprocess.Popen(['ls'])\n"
+    invalid:
+      - "import subprocess\n\n\nasync def start() -> None:\n    subprocess.Popen(['ls'])\n"
+
+- id: kairos.no-blocking-run
+  message: "the loop never blocks: an async function runs a command with `await asyncio.create_subprocess_exec(...)` then `await process.communicate()`, never `subprocess.run` or `os.system`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC221}
+  fix: {safety: none, reason: "ruff offers no fix: the pipes, the awaits on the process and its cleanup change with the call"}
+  cases:
+    valid:
+      - "import asyncio\n\n\nasync def run() -> None:\n    process = await asyncio.create_subprocess_exec('ls')\n    await process.communicate()\n"
+      - "import subprocess\n\n\ndef run() -> None:\n    subprocess.run(['ls'], check=True)\n"
+    invalid:
+      - "import subprocess\n\n\nasync def run() -> None:\n    subprocess.run(['ls'], check=True)\n"
+      - "import os\n\n\nasync def run() -> None:\n    os.system('ls')\n"
+
+- id: kairos.no-blocking-wait
+  message: "the loop never blocks: an async function waits for a process with `await process.wait()` of an asyncio subprocess, never `os.wait` or `os.waitpid`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC222}
+  fix: {safety: none, reason: "ruff offers no fix: the process has to be started by asyncio for it to be awaited"}
+  cases:
+    valid:
+      - "import os\n\n\ndef reap(pid: int) -> None:\n    os.waitpid(pid, 0)\n"
+    invalid:
+      - "import os\n\n\nasync def reap(pid: int) -> None:\n    os.waitpid(pid, 0)\n"
+
+- id: kairos.no-blocking-open
+  message: "the loop never blocks: a file is read off the loop, `await asyncio.to_thread(path.read_text)` or an async path such as `anyio.Path`, never the builtin `open`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC230}
+  fix: {safety: none, reason: "ruff offers no fix: offloading to a thread or switching to an async file is a choice of the author's"}
+  cases:
+    valid:
+      - "import asyncio\nfrom pathlib import Path\n\n\nasync def read(path: Path) -> str:\n    return await asyncio.to_thread(path.read_text)\n"
+      - "def read(name: str) -> str:\n    with open(name) as handle:\n        return handle.read()\n"
+    invalid:
+      - "async def read(name: str) -> str:\n    with open(name) as handle:\n        return handle.read()\n"
+
+- id: kairos.no-blocking-sleep
+  message: "the loop never blocks: an async function sleeps with `await asyncio.sleep(...)`, never `time.sleep`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: error
+  check: {engine: ruff, code: ASYNC251}
+  fix: {safety: none, reason: "ruff offers no fix: the call becomes an await and the import it needs is the author's"}
+  cases:
+    valid:
+      - "import asyncio\n\n\nasync def wait() -> None:\n    await asyncio.sleep(1)\n"
+      - "import time\n\n\ndef wait() -> None:\n    time.sleep(1)\n"
+    invalid:
+      - "import time\n\n\nasync def wait() -> None:\n    time.sleep(1)\n"
+
+- id: kairos.no-swallow-cancel
+  message: "cancellation is never swallowed: `CancelledError` is cleaned up after and raised again, or the task above never stops"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: except_clause
+      has: {field: value, regex: 'CancelledError'}
+      all:
+        - inside: {kind: try_statement, has: {field: body, kind: block, has: {kind: await, stopBy: {kind: function_definition}}}}
+        - not:
+            any:
+              - has: {field: value, kind: as_pattern}
+              - has: {kind: block, has: {kind: raise_statement, stopBy: {kind: function_definition}}}
+              - inside: {kind: try_statement, has: {field: body, kind: block, has: {kind: expression_statement, regex: '^await\s+[\w.]+$'}}}
+  fix: {safety: none, reason: "what the handler cleans up before it raises again is the author's: only the `raise` is certain"}
+  cases:
+    valid:
+      - "async def run() -> None:\n    try:\n        await work()\n    except asyncio.CancelledError:\n        await release()\n        raise\n"
+      - "async def stop(task: asyncio.Task[None]) -> None:\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        pass\n"
+      - "async def run() -> None:\n    try:\n        await work()\n    except ValueError:\n        pass\n"
+      - "async def settle(job: asyncio.Future[None]) -> None:\n    first = None\n    try:\n        await asyncio.shield(job)\n    except asyncio.CancelledError as cancelled:\n        first = cancelled\n    if first:\n        raise first\n"
+      - "def read(task: asyncio.Task[int]) -> int | None:\n    try:\n        return task.result()\n    except asyncio.CancelledError:\n        return None\n"
+    invalid:
+      - "async def run() -> None:\n    try:\n        await work()\n    except asyncio.CancelledError:\n        pass\n"
+      - "async def run() -> None:\n    try:\n        await work()\n    except ValueError:\n        pass\n    except asyncio.CancelledError:\n        pass\n"
+      - "async def run() -> None:\n    try:\n        await work()\n    except CancelledError:\n        return None\n"
+      - "async def run() -> None:\n    try:\n        await work()\n    except (ValueError, asyncio.CancelledError):\n        log()\n"
+
+- id: kairos.no-yield-in-scope
+  message: "an async generator never yields inside a TaskGroup, a timeout or a cancel scope: the scope stays open while the consumer is away; collect inside the scope and yield after it, or make it an `@asynccontextmanager`"
+  tags: {law: "14", set: KAIROS, principle: Asynchronous}
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: yield
+      all:
+        - inside:
+            kind: with_statement
+            has:
+              kind: with_clause
+              has: {kind: with_item, regex: '^(asyncio\.|anyio\.|async_timeout\.)?(timeout|timeout_at|TaskGroup|create_task_group|move_on_after|move_on_at|fail_after|fail_at|CancelScope)\b'}
+            stopBy: {kind: function_definition}
+        - not:
+            inside:
+              kind: function_definition
+              inside: {kind: decorated_definition, has: {kind: decorator, regex: 'contextmanager|fixture'}}
+              stopBy: end
+  fix: {safety: none, reason: "moving the yield out of the scope changes what the scope covers, and which side the consumer's work belongs to is the author's"}
+  cases:
+    valid:
+      - "async def gen():\n    async with asyncio.TaskGroup() as group:\n        group.create_task(work())\n    yield 1\n"
+      - "@asynccontextmanager\nasync def scope():\n    async with asyncio.TaskGroup() as group:\n        yield group\n"
+      - "async def gen():\n    async with lock:\n        yield 1\n"
+      - "@pytest.fixture\nasync def group():\n    async with asyncio.timeout(5):\n        yield 1\n"
+    invalid:
+      - "async def gen():\n    async with asyncio.TaskGroup() as group:\n        group.create_task(work())\n        yield 1\n"
+      - "async def gen():\n    async with asyncio.timeout(5):\n        yield await read()\n"
+      - "async def gen():\n    async with anyio.create_task_group() as group:\n        for item in items:\n            yield item\n"

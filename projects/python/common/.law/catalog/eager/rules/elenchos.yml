@@ -1,0 +1,203 @@
+- id: elenchos.no-swallow-raises
+  message: "a test proves the failure it names: `pytest.raises` with a `match`, or the precise exception"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  severity: error
+  check: {engine: ruff, code: PT011}
+  fix: {safety: none, reason: "ruff offers no fix: the message the failure must carry is the author's"}
+  cases:
+    valid:
+      - "import pytest\n\n\ndef test_run() -> None:\n    with pytest.raises(ValueError, match='bad'):\n        run()\n"
+    invalid:
+      - "import pytest\n\n\ndef test_run() -> None:\n    with pytest.raises(ValueError):\n        run()\n"
+
+- id: elenchos.no-swallow-pass
+  message: "a failure is never swallowed: no `except` that only passes"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  severity: error
+  check:
+    engine: ruff
+    code: S110
+    settings:
+      lint.flake8-bandit.check-typed-exception: true
+  fix: {safety: none, reason: "ruff offers no fix: what the failure means here is the author's"}
+  cases:
+    valid:
+      - "try:\n    run()\nexcept ValueError as error:\n    raise KeyError('k') from error\n"
+    invalid:
+      - "try:\n    run()\nexcept Exception:\n    pass\n"
+      - "try:\n    run()\nexcept ValueError:\n    pass\n"
+
+- id: elenchos.no-cover-pragma
+  message: "a red is never hidden: no `# pragma: no cover`, the untested branch is tested or deleted"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  scope:
+    include: ["**/*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule: {kind: comment, regex: '#\s*(pragma|PRAGMA)[:\s]?\s*(no|NO)\s*(cover|COVER)'}
+  fix: {safety: none, reason: "the branch it hides is either dead and goes, or live and wants its test, and only the author knows which"}
+  cases:
+    valid:
+      - "x = 1  # noqa: E501"
+      - "def run() -> None:\n    raise NotImplementedError\n"
+      - "x = 1  # Pragma: no cover"
+    invalid:
+      - "def run() -> None:  # pragma: no cover\n    ...\n"
+      - "x = 1  # pragma: nocover"
+      - "x = 1  # pragma:   no   cover"
+      - "x = 1  # PRAGMA: NO COVER"
+      - "x = 1  #pragma no cover"
+      - "if TYPE_CHECKING:  # pragma:no cover\n    from a import b\n"
+
+- id: elenchos.no-ghost-skip
+  message: "a red is never hidden: no skip, xfail or importorskip; a test that cannot run errors"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  scope:
+    include: ["tests/**/*.py"]
+  severity: error
+  check:
+    engine: ruff
+    code: TID251
+    message: '^`(pytest\.(mark\.)?(skip|skipif|xfail|importorskip)|unittest\.skip)`'
+    settings:
+      lint.flake8-tidy-imports.banned-api:
+        pytest.mark.xfail: {msg: "a red is never hidden: fix the code or the expectation"}
+        pytest.xfail: {msg: "a red is never hidden: fix the code or the expectation"}
+        pytest.mark.skip: {msg: "a red is never hidden: a tier that cannot run errors"}
+        pytest.mark.skipif: {msg: "a red is never hidden: a tier that cannot run errors"}
+        pytest.skip: {msg: "a red is never hidden: a tier that cannot run errors"}
+        pytest.importorskip: {msg: "a red is never hidden: a missing dependency is an error"}
+        unittest.skip: {msg: "a red is never hidden: a tier that cannot run errors"}
+  fix: {safety: none, reason: "whether the test is fixed, rewritten or deleted is the author's"}
+  cases:
+    valid:
+      - path: tests/unit/test_run.py
+        code: "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_run(n: int) -> None:\n    assert n\n"
+    invalid:
+      - path: tests/unit/test_run.py
+        code: "import pytest\n\n\ndef test_run() -> None:\n    pytest.skip('later')\n"
+      - path: tests/unit/test_run.py
+        code: "import pytest\n\n\n@pytest.mark.xfail\ndef test_run() -> None: ...\n"
+      - path: tests/unit/test_run.py
+        code: "import pytest\n\nlib = pytest.importorskip('lib')\n"
+
+- id: elenchos.mocker-only
+  message: "mock through the `mocker` fixture of pytest-mock, never `unittest.mock`"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  scope:
+    include: ["tests/**/*.py"]
+  severity: error
+  check:
+    engine: ruff
+    code: TID251
+    message: '^`unittest\.mock`'
+    settings:
+      lint.flake8-tidy-imports.banned-api:
+        unittest.mock: {msg: "use the `mocker` fixture of pytest-mock"}
+  fix: {safety: none, reason: "the fixture that carries the patch, and what it patches, is the author's"}
+  cases:
+    valid:
+      - path: tests/unit/test_run.py
+        code: "def test_run(mocker) -> None:\n    mocker.patch('pkg.run')\n"
+    invalid:
+      - path: tests/unit/test_run.py
+        code: "from unittest.mock import patch\n"
+      - path: tests/unit/test_run.py
+        code: "from unittest import mock\n"
+
+- id: elenchos.async-test
+  message: "a test is `async def`: every test of the house is a coroutine, so a sync one is written `async def test_...` and keeps its body"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  scope:
+    include: ["tests/**/test_*.py"]
+    exclude: ["tests/benchmark/**"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      kind: function_definition
+      regex: '^def\s'
+      has: {field: name, regex: '^test_'}
+      not:
+        any:
+          - inside: {kind: class_definition, stopBy: end}
+          - inside: {kind: function_definition, stopBy: end}
+  fix: {safety: none, reason: "turning a test into a coroutine breaks the ones that start their own loop (`asyncio.run`) or wait with blocking calls, which only the author sees"}
+  cases:
+    valid:
+      - path: tests/unit/test_run.py
+        code: "async def test_run() -> None:\n    assert await run() == 1\n"
+      - path: tests/unit/test_run.py
+        code: "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\nasync def test_run(n: int) -> None:\n    assert n\n"
+      - path: tests/unit/test_run.py
+        code: "def helper() -> int:\n    return 1\n\n\nasync def test_run() -> None:\n    assert helper()\n"
+      - path: tests/benchmark/test_run.py
+        code: "def test_run(benchmark) -> None:\n    benchmark(run)\n"
+    invalid:
+      - path: tests/unit/test_run.py
+        code: "def test_run() -> None:\n    assert run() == 1\n"
+      - path: tests/unit/test_run.py
+        code: "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_run(n: int) -> None:\n    assert n\n"
+
+- id: elenchos.no-test-class
+  message: "no test classes: a test is a function, one behaviour; what its tests share is a fixture of the narrowest conftest"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  scope:
+    include: ["tests/**/test_*.py"]
+  severity: warning
+  check:
+    engine: pattern
+    rule:
+      kind: class_definition
+      has:
+        field: body
+        kind: block
+        has: {kind: function_definition, has: {field: name, regex: '^test_'}}
+  fix: {safety: none, reason: "the class's setup becomes fixtures and its methods become functions, each taking the fixtures it used: a rewrite of the file"}
+  cases:
+    valid:
+      - path: tests/unit/test_run.py
+        code: "async def test_run() -> None:\n    assert await run() == 1\n"
+      - path: tests/unit/test_run.py
+        code: "class Fake:\n    def run(self) -> int:\n        return 1\n"
+    invalid:
+      - path: tests/unit/test_run.py
+        code: "class TestRun:\n    async def test_one(self) -> None:\n        assert await run() == 1\n"
+      - path: tests/unit/test_run.py
+        code: "class RunSuite:\n    def test_one(self) -> None:\n        assert run() == 1\n"
+
+- id: elenchos.test-module-only
+  message: "a test module holds tests and nothing else: no top-level class and no function that is not a `test_*` — a fake, a helper, a factory or a fixture is a fixture of the narrowest conftest (`conftest.py`, `confmodels.py`)"
+  tags: {law: "11", set: ELENCHOS, principle: Grounded}
+  scope:
+    include: ["tests/unit/**/test_*.py", "tests/integration/**/test_*.py"]
+  severity: error
+  check:
+    engine: pattern
+    rule:
+      any:
+        - kind: class_definition
+          inside: &top
+            any:
+              - {kind: module}
+              - {kind: decorated_definition, inside: {kind: module}}
+        - kind: function_definition
+          not: {has: {field: name, regex: '^test_'}}
+          inside: *top
+  fix: {safety: none, reason: "which conftest the helper or the fixture moves to, and whether it is a fixture at all, is the author's to say"}
+  cases:
+    valid:
+      - path: tests/unit/pkg/test_run.py
+        code: "async def test_run() -> None:\n    assert await run() == 1\n"
+      - path: tests/unit/pkg/test_run.py
+        code: "import pytest\n\n\n@pytest.mark.parametrize(\"x\", [1])\nasync def test_run(x: int) -> None:\n    def inner() -> int:\n        return x\n\n    assert inner() == 1\n"
+      - path: tests/unit/pkg/conftest.py
+        code: "import pytest\n\n\n@pytest.fixture\ndef fake() -> int:\n    return 1\n"
+    invalid:
+      - path: tests/unit/pkg/test_run.py
+        code: "def helper() -> int:\n    return 1\n\n\nasync def test_run() -> None:\n    assert helper() == 1\n"
+      - path: tests/unit/pkg/test_run.py
+        code: "class Fake:\n    def run(self) -> int:\n        return 1\n\n\nasync def test_run() -> None:\n    assert Fake().run() == 1\n"
+      - path: tests/integration/pkg/test_run.py
+        code: "import pytest\n\n\n@pytest.fixture\ndef fake() -> int:\n    return 1\n\n\nasync def test_run(fake: int) -> None:\n    assert fake == 1\n"

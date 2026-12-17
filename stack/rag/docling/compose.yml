@@ -70,6 +70,34 @@ services:
     networks:
       - stack
 
+  # A second docling for AIVO's tests, demos and dev (2026-12-17): the shared `docling` queued behind bulk ingestion
+  # (~196 s a big PDF) and idled its models out, so a scan paid a cold ~84 s. Same image and settings (`extends`), its
+  # own port, the models loaded at boot and never unloaded, the models volume read-only.
+  # e-arbiter: a resident — a fixed tenant, never put to sleep or stopped for another; only what it measures counts
+  # (warm: layout, tables, RapidOCR ~2-2.5 GiB), `request` is the declared size. `priority` is read for bursts and
+  # elastics only, so beside a resident it is inert; it is kept to say which of the two doclings wins.
+  docling-aivo:
+    extends:
+      service: docling
+    container_name: docling-aivo
+    hostname: docling-aivo
+    labels:
+      stack.port: "5002"
+      arbiter.class: "resident"
+      arbiter.request: "2560MiB"
+      arbiter.priority: "10"
+    ports: !override
+      # Docling for AIVO — tests, demos, dev
+      - "${DOCLING_AIVO_PORT:-5002}:5001"
+    volumes:
+      - docling-models:/opt/app-root/src/.cache/docling/models:ro
+    environment:
+      - DOCLING_SERVE_IDLE_UNLOAD_SECONDS=0
+      - DOCLING_SERVE_LOAD_MODELS_AT_BOOT=true
+      - DOCLING_SERVE_OPTIONS_CACHE_SIZE=2
+    healthcheck:
+      start_period: 120s
+
 volumes:
   docling-data:
   docling-models:

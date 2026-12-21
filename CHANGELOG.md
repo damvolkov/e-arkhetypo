@@ -285,6 +285,7 @@ touches — `stack`, `systems`, `infra`. Lines under `[Unreleased]` are written 
 - floating tags resolved to current digests (`stack/resolve-2026-11-30`)
 - floating tags resolved to current digests (`stack/resolve-2026-12-07`)
 - floating tags resolved to current digests (`stack/resolve-2026-12-14`)
+- floating tags resolved to current digests (`stack/resolve-2026-12-21`)
 
 ### projects
 

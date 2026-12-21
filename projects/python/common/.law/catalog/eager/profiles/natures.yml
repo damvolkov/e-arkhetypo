@@ -1,0 +1,98 @@
+- kind: driver
+  home: ["src/*/providers/drivers/*/*.py", "src/*/providers/drivers/*/*/*.py"]
+  suffix: Driver
+  methods: [__aenter__, __aexit__, health]
+  attributes: [spec]
+  thresholds: {lines: 500, companions: 3, cap: 20}
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+  categories: [store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer]
+
+- kind: adapter
+  home: ["src/*/providers/adapters/*/*.py", "src/*/providers/adapters/*/*/*.py"]
+  suffix: Adapter
+  methods: [__aenter__, __aexit__, health]
+  attributes: [spec]
+  thresholds: {lines: 500, companions: 3, cap: 20}
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+  categories: [store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer]
+
+- kind: engine
+  home: ["src/*/engines/**/*.py"]
+  suffix: Engine
+  coroutines: [run]
+  thresholds: {lines: 500, companions: 3}
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+
+- kind: processor
+  home: ["src/*/processors/**/*.py"]
+  suffix: Processor
+  coroutines: [run]
+  thresholds: {lines: 500, companions: 3}
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+
+- kind: tool
+  home: ["src/*/logic/tools/**/*.py"]
+  suffix: Tool
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+
+- kind: middleware
+  home: ["src/*/logic/middlewares/**/*.py"]
+  suffix: Middleware
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+
+- kind: port
+  home: ["src/*/ports/*.py"]
+  suffix: Port
+  bases: [typing.Protocol, typing_extensions.Protocol]
+  never: [abc.ABC]
+  categories: [providers, engines, processors, infra, ops, logic, api, cli, worker, mcp]
+
+- kind: model
+  home: ["src/*/models/**/*.py"]
+  categories: [providers, engines, processors, infra, ops, logic, api, cli, worker, mcp, shared]
+
+- kind: need
+  home: ["src/**/ports.py", "src/*/ports/**/*.py", "src/*/logic/ports/*.py", "src/*/api/ports/*.py"]
+  bases: [typing.Protocol, typing_extensions.Protocol]
+
+- kind: op
+  home: ["src/*/ops/**/*.py"]
+  thresholds: {cap: 20}
+  categories: [algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, registry, snap, tui, wrappers, schema, net, signal, stream, time, vector]
+
+- kind: layer
+  home: ["src/*/*.py", "src/*/*/**/*.py"]
+  thresholds: {lines: 500}
+  categories: [providers, engines, processors, ports, models, state, infra, ops, logic, api, cli, worker, mcp, main]
+
+- kind: infra
+  home: ["src/*/infra/**/*.py"]
+  categories: [config, errors, claw, context, logger, opened, retry, settings]
+
+- kind: api
+  home: ["src/*/api/**/*.py"]
+  categories: [app, deps, models, ports, lifespan, middlewares, router, docs, security]
+
+- kind: config
+  home: ["src/*/infra/config/*.py"]
+  categories: [base, providers, engines, processors, infra, ops, logic, api, cli, worker, mcp]
+
+- kind: lifespan
+  home: ["src/*/api/lifespan/**/*.py"]
+  categories: [providers, engines, processors, infra, ops, logic, api, cli, worker, mcp]
+
+- kind: nature
+  home: ["src/*/providers/*/**/*.py"]
+  categories: [drivers, adapters]
+
+- kind: joint
+  home: ["src/**/base.py", "src/**/state.py", "src/**/ports.py"]
+  categories: [base, state, ports]
+
+- kind: logic
+  home: ["src/*/logic/**/*.py"]
+  thresholds: {companions: 3}
+  companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
+
+- kind: test
+  home: ["tests/unit/**/*.py", "tests/integration/**/*.py"]

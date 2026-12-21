@@ -1,0 +1,49 @@
+- id: phronesis.no-orphan-module
+  message: "no module of `src/` imports it and it is no door (the app, the main, a command, a runner or an op is one): dead, or loaded by a path or a name no import writes — a test that imports it does not keep it alive, only what runs does; a module only a dead one imports shows once that one goes; an application's law: in a library every module is surface its consumers import"
+  tags: {law: "10", set: PHRONESIS, principle: Economical}
+  category: [application]
+  severity: error
+  check:
+    engine: graph
+    aspect: orphan
+    importers: ["src/**"]
+    entries: ["src/*/main.py", "src/*/cli/main.py", "**/__main__.py", "**/conftest.py", "tests/**", "src/*/api/app.py", "src/**/commands/**", "src/**/runners/**", "src/*/ops/**"]
+  fix: {safety: none, reason: "a module nothing imports may still be run by path or by name: whether it is dead is read, never guessed"}
+  cases:
+    valid:
+      - files:
+          src/pkg/main.py: "from pkg import app\n"
+          src/pkg/app.py: "from pkg.infra import settings\n"
+          src/pkg/infra/settings.py: "DEBUG = False\n"
+      - files:
+          src/pkg/__main__.py: "import pkg.cli.run\n"
+          src/pkg/cli/run.py: "x = 1\n"
+      - files:
+          src/pkg/__init__.py: "\"\"\"The package.\"\"\"\n"
+          src/pkg/cli/main.py: "from pkg import version\n"
+      - files:
+          src/pkg/main.py: "from pkg.app import App\n"
+          tests/unit/pkg/test_app.py: "from pkg.app import App\n"
+          tests/conftest.py: "import pytest\n"
+          src/pkg/app.py: "class App: ...\n"
+      - files:
+          src/pkg/api/app.py: "from pkg.api import routes\n"
+          src/pkg/api/routes.py: "x = 1\n"
+      - files:
+          src/pkg/main.py: "x = 1\n"
+          src/pkg/cli/commands/schedule.py: "x = 1\n"
+          src/pkg/runners/owned/note/dates.py: "x = 1\n"
+          src/pkg/ops/logo.py: "x = 1\n"
+    invalid:
+      - files:
+          src/pkg/main.py: "from pkg import app\n"
+          src/pkg/app.py: "x = 1\n"
+          tests/unit/pkg/test_dead.py: "from pkg.dead import y\n"
+          src/pkg/dead.py: "y = 2\n"
+      - files:
+          src/pkg/main.py: "from pkg import app\n"
+          src/pkg/app.py: "x = 1\n"
+          src/pkg/dead.py: "y = 2\n"
+      - files:
+          src/pkg/main.py: "x = 1\n"
+          src/pkg/loop.py: "import pkg.loop\n"

@@ -36,7 +36,7 @@ class FileConversion(msgspec.Struct, frozen=True, kw_only=True):
 
 
 @runtime_checkable
-class FilePort(Provider, Protocol):
+class DeepFilePort(Provider, Protocol):
     """Document conversion, in the library or on a server alike.
 
     `options` overrides the configured conversion per call, in the converter's own option names."""

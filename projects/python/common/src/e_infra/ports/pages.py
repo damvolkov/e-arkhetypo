@@ -4,7 +4,7 @@ from typing import Protocol, runtime_checkable
 
 import msgspec
 
-from e_infra.infra.config.processors import DocSignal
+from e_infra.models.shared.file import FileSignal
 from e_infra.ports.provider import Provider
 
 
@@ -21,12 +21,12 @@ class PageBlock(msgspec.Struct, frozen=True, kw_only=True):
 
 class FastPage(msgspec.Struct, frozen=True, kw_only=True):
     """One page of a fast pass: its number, its Markdown, its blocks in order, and what the reader saw on it that a deep
-    reader reads better (`DocSignal`, in their order)."""
+    reader reads better (`FileSignal`, in their order)."""
 
     number: int
     markdown: str
     blocks: tuple[PageBlock, ...]
-    signals: tuple[DocSignal, ...]
+    signals: tuple[FileSignal, ...]
 
 
 @runtime_checkable

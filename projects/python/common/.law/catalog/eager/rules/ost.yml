@@ -1251,7 +1251,7 @@
           src/pkg/ops/pattern/sub/date.py: "def pattern_sub_date(text: str) -> Date: ...\n"
 
 - id: ost.ops-category
-  message: "a module or a folder of `ops/` names a category of the house's closed registry (algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, registry, snap, tui, wrappers — e-arkhetypo common, docs/index.md): `ops/parser.py`, `ops/pattern/`, never `ops/net.py`, `ops/money.py` or `ops/text.py`; what a module holds joins the category it is, and a new category is a decision recorded in the registry first, then declared in `[tool.law.profiles.op] categories` (`[profiles.op]` in law.toml)"
+  message: "a module or a folder of `ops/` names a category of the house's closed registry (algorithm, compose, crypto, file, hash, image, lexical, module, parser, pattern, registry, snap, tui, wrappers — e-arkhetypo common, docs/index.md): `ops/parser.py`, `ops/pattern/`, never `ops/net.py`, `ops/money.py` or `ops/text.py`; what a module holds joins the category it is, and a new category is a decision recorded in the registry first, then declared in `[tool.law.profiles.op] categories` (`[profiles.op]` in law.toml)"
   tags: {law: "1", set: [OST, GENOS], principle: Rooted}
   scope:
     include: ["src/**"]
@@ -1267,6 +1267,8 @@
       - files:
           src/pkg/ops/parser.py: "def parser_date(text: str) -> Date: ...\n"
           src/pkg/ops/pattern/money.py: "def money_amount(text: str) -> Decimal: ...\n"
+      - files:
+          src/pkg/ops/module.py: "def module_find(package: str) -> list[str]: ...\n"
     invalid:
       - files:
           src/pkg/ops/money.py: "def money_amount(text: str) -> Decimal: ...\n"

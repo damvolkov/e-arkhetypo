@@ -1,4 +1,4 @@
-"""processors/file: the FileProcessor — any document read by the engine that reads it best, among those present.
+"""processors/file: the FileProcessor — any file read by the engine that reads it best, among those present.
 
 Hybrid by measurement (10-K and paper corpus, 2026-10-13). liteparse (Rust, in-process) reads a whole
 filing in under a second and matches docling on running text — 98.7% of docling's words — but not on
@@ -8,35 +8,35 @@ page plus ~1.8 s a request. No signal liteparse computes *before* parsing predic
 are wrong; what it does tell, almost free, is which pages *hold* tables, figures or scans. So:
 
 1. the fast pass (`PagesPort`: liteparse, in-process) reads every page and reports its signals per page;
-2. the pages whose signals are in DOC_ROUTE — and in what the asked elements need (`NEEDS`) — go to docling, the rest
+2. the pages whose signals are in FILE_ROUTE — and in what the asked elements need (`NEEDS`) — go to docling, the rest
    keep liteparse's reading;
-3. routed pages become spans: neighbours closer than DOC_GAP pages merge (a request costs more than the
-   pages between); a long run halves into DOC_CONCURRENCY lanes when each half still pays off (`LANE`);
+3. routed pages become spans: neighbours closer than FILE_GAP pages merge (a request costs more than the
+   pages between); a long run halves into FILE_CONCURRENCY lanes when each half still pays off (`LANE`);
 4. each span asks docling only for what its pages and the asked elements need — OCR for scans, pictures for figures,
-   TableFormer in DOC_TABLES mode only when tables are asked — and spans convert concurrently, bounded; a failed span
+   TableFormer in FILE_TABLES mode only when tables are asked — and spans convert concurrently, bounded; a failed span
    falls back to liteparse.
 5. a converted span is read once: its nodes placed on their pages in one pass, its markdown split once — the
    document is the pages' readings in page order, linear in the nodes.
 
 Every other format is read whole: by docling when it is one docling reads (`WHOLE`), by anytomd (`MarkdownPort`, our
 binding) otherwise — or in docling's place when docling fails on it. anytomd's Markdown is cut into blocks, headings and
-paragraphs become items, so `sections` reads any document as it reads a PDF.
+paragraphs become items, so `sections` reads any file as it reads a PDF.
 
 `process` reads every element; `text`, `tables`, `pictures`, `formulas` and `sections` read one, and pay only for it:
 text alone sends docling the scans and nothing else, tables alone never export a picture.
 
 docling is optional: the composition root hands its driver only when DOCLING_URL is set and the server answers, and
 says so once when it does not; without it every PDF page is liteparse's and every other document anytomd's, whatever
-DOC_MODE asks. A fallback is never logged above debug: its reason rides on the page (`Page.fallback`). The processor
+FILE_MODE asks. A fallback is never logged above debug: its reason rides on the page (`Page.fallback`). The processor
 holds the ports — the anytomd adapter, the liteparse fast pass and, when present, the docling driver, singletons all —
-and no state per document: `process` returns a `Document` whose objects are engine-neutral."""
+and no state per file: `process` returns a `ParsedFile` whose objects are engine-neutral."""
 
 import base64
 import re
 from collections.abc import Sequence  # noqa: TC003 — msgspec resolves the TypedDict hints below at runtime
 from itertools import chain, pairwise, takewhile
 from operator import attrgetter
-from pathlib import Path, PurePath
+from pathlib import PurePath
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, NamedTuple, NotRequired, TypedDict
 
@@ -44,33 +44,40 @@ import anyio
 import msgspec
 import polars as pl
 
-from e_infra.infra.config.processors import DocMode, DocSignal
-from e_infra.infra.errors import InputTooLargeError, ProviderError, UnsupportedFormatError
+from e_infra.infra.errors import FileError, InputTooLargeError, ProviderError, UnsupportedFormatError
 from e_infra.infra.logger import logger
-from e_infra.ports.file import FileConversion
-from e_infra.processors.models import (
+from e_infra.models.shared.file import (
+    EVERY,
+    ITEMS,
     Backend,
-    Document,
     Element,
+    File,
+    FileBlob,
+    FileMemory,
+    FileMode,
+    FilePath,
+    FileSignal,
     Formula,
     Page,
+    ParsedFile,
     Picture,
     Section,
     Table,
 )
+from e_infra.ports.file import FileConversion
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from e_infra.infra.config.providers import DoclingTables
     from e_infra.infra.payload import JSON
-    from e_infra.ports.file import FilePort
+    from e_infra.ports.file import DeepFilePort
     from e_infra.ports.markdown import MarkdownPort
     from e_infra.ports.pages import FastPage, PagesPort
 
 type Span = tuple[int, int]
 type Row = Mapping[str, str | int | None]
-type Signals = Mapping[int, tuple[DocSignal, ...]]
+type Signals = Mapping[int, tuple[FileSignal, ...]]
 
 ### pages a lane must keep for a second request to pay off: measured ~1.8 s a request, ~1.7 s a routed page, x1.35 from
 ### two in flight (docling-serve CPU, 2026-10-13) — a run splits in two only when each half keeps at least this many.
@@ -97,12 +104,12 @@ BLOCKS: Final[re.Pattern[str]] = re.compile(r"\n\s*\n")
 HEADING: Final[re.Pattern[str]] = re.compile(r"^(#{1,6})\s+(.*)$", re.DOTALL)
 ### the signals that make docling worth it for an element: liteparse matches docling on running text but has no text
 ### layer on a scan; its tables fail on table pages; it never crops a picture; no signal foretells a formula.
-NEEDS: Final[Mapping[Element, frozenset[DocSignal]]] = MappingProxyType(
+NEEDS: Final[Mapping[Element, frozenset[FileSignal]]] = MappingProxyType(
     {
-        Element.TEXT: frozenset({DocSignal.SCANNED}),
-        Element.TABLES: frozenset({DocSignal.TABLE, DocSignal.SCANNED}),
-        Element.PICTURES: frozenset({DocSignal.GRAPHICS, DocSignal.IMAGES}),
-        Element.FORMULAS: frozenset(DocSignal),
+        Element.TEXT: frozenset({FileSignal.SCANNED}),
+        Element.TABLES: frozenset({FileSignal.TABLE, FileSignal.SCANNED}),
+        Element.PICTURES: frozenset({FileSignal.GRAPHICS, FileSignal.IMAGES}),
+        Element.FORMULAS: frozenset(FileSignal),
     }
 )
 ### what docling is told not to run when an element is not asked: TableFormer without tables, image export without pictures.
@@ -112,20 +119,7 @@ DROPS: Final[Mapping[Element, Mapping[str, JSON]]] = MappingProxyType(
         Element.PICTURES: MappingProxyType({"image_export_mode": "placeholder", "include_images": False}),
     }
 )
-FIGURES: Final[frozenset[DocSignal]] = NEEDS[Element.PICTURES]
-EVERY: Final[frozenset[Element]] = frozenset(Element)
-ITEMS: Final[Mapping[str, pl.DataType]] = MappingProxyType(
-    {
-        "ref": pl.String(),
-        "page": pl.Int64(),
-        "label": pl.String(),
-        "text": pl.String(),
-        "level": pl.Int64(),
-        "backend": pl.String(),
-        "group": pl.String(),
-        "hyperlink": pl.String(),
-    }
-)
+FIGURES: Final[frozenset[FileSignal]] = NEEDS[Element.PICTURES]
 
 
 ##### DOCLING — the keys of its document JSON this reader uses; the rest is left unread #####
@@ -236,13 +230,13 @@ class FileProcessor:
         self,
         markdown: MarkdownPort,
         pages: PagesPort,
-        port: FilePort | None = None,
+        port: DeepFilePort | None = None,
         *,
         concurrency: int,
         span: int,
         gap: int,
-        mode: DocMode,
-        route: tuple[DocSignal, ...],
+        mode: FileMode,
+        route: tuple[FileSignal, ...],
         tables: DoclingTables,
         max_input_bytes: int,
     ) -> None:
@@ -254,32 +248,43 @@ class FileProcessor:
 
     ##### PRIVATE #####
 
-    async def _process_read(self, source: bytes | Path, name: str) -> bytes:
-        """The source's bytes, refused before they are read when over DOC_MAX_INPUT_BYTES — a path by its size on disk."""
-        size = len(source) if isinstance(source, bytes) else (await anyio.Path(source).stat()).st_size
-        match (size > self._max_input_bytes, source):
-            case (True, _):
-                msg = f"{name!r} is {size} bytes, over DOC_MAX_INPUT_BYTES"
+    def _process_limit(self, file: File, size: int) -> None:
+        """The file refused when its size is over FILE_MAX_INPUT_BYTES."""
+        match size > self._max_input_bytes:
+            case True:
+                msg = f"{file.filename!r} is {size} bytes, over FILE_MAX_INPUT_BYTES"
                 raise InputTooLargeError(msg)
-            case (_, bytes() as raw):
+            case False:
+                return
+
+    async def _process_read(self, file: File) -> bytes:
+        """The file's bytes, refused before they are read when too big — a path by its size on disk; an object in a
+        bucket is the caller's to fetch."""
+        match file.location:
+            case FileMemory(data=raw):
+                self._process_limit(file, len(raw))
                 return raw
-            case (_, path):
+            case FilePath(path=path):
+                self._process_limit(file, (await anyio.Path(path).stat()).st_size)
                 return await anyio.Path(path).read_bytes()
+            case FileBlob(key=key):
+                msg = f"{file.filename!r} lives in object storage ({key}): fetch it and hand its bytes as a FileMemory"
+                raise FileError(msg)
 
     def _process_route(self, signals: Signals, elements: frozenset[Element]) -> list[int]:
-        """The pages docling reads, ascending: none (docling absent, or LITE), all, or those whose signals DOC_ROUTE
+        """The pages docling reads, ascending: none (docling absent, or LITE), all, or those whose signals FILE_ROUTE
         names and the asked elements need."""
         route = set(self._route) & frozenset().union(*(NEEDS[element] for element in elements))
         match (self._port, self._mode):
-            case (None, _) | (_, DocMode.LITE):
+            case (None, _) | (_, FileMode.LITE):
                 return []
-            case (_, DocMode.DEEP):
+            case (_, FileMode.DEEP):
                 return sorted(signals)
             case _:
                 return sorted(page for page, seen in signals.items() if route.intersection(seen))
 
     def _process_spans(self, pages: Sequence[int]) -> list[Span]:
-        """Routed pages as page ranges: gaps up to DOC_GAP merged, lanes filled, then capped at DOC_SPAN pages."""
+        """Routed pages as page ranges: gaps up to FILE_GAP merged, lanes filled, then capped at FILE_SPAN pages."""
         cuts = [index for index, (before, after) in enumerate(pairwise(pages), 1) if after - before - 1 > self._gap]
         runs = [(pages[start], pages[end - 1]) for start, end in pairwise([0, *cuts, len(pages)])] if pages else []
         cap = self._span
@@ -287,7 +292,7 @@ class FileProcessor:
         return [(start, min(start + cap - 1, last)) for first, last in lanes for start in range(first, last + 1, cap)]
 
     def _process_lanes(self, runs: list[Span]) -> list[Span]:
-        """Halve the longest run while there are fewer runs than DOC_CONCURRENCY lanes and both halves keep LANE
+        """Halve the longest run while there are fewer runs than FILE_CONCURRENCY lanes and both halves keep LANE
         pages — below that, a second request costs more than the parallelism returns."""
         match max(runs, key=lambda run: run[1] - run[0], default=None):
             case (first, last) as longest if len(runs) < self._concurrency and last - first + 1 >= 2 * LANE:
@@ -306,7 +311,7 @@ class FileProcessor:
         return {
             "page_range": list(span),
             "md_page_break_placeholder": BREAK,
-            "do_ocr": DocSignal.SCANNED in seen,
+            "do_ocr": FileSignal.SCANNED in seen,
             "table_mode": str(self._tables),
             **self._process_drops(asked),
         }
@@ -319,11 +324,11 @@ class FileProcessor:
     async def _process_convert(
         self, raw: bytes, name: str, spans: Sequence[Span], signals: Signals, elements: frozenset[Element]
     ) -> dict[Span, FileConversion | str]:
-        """Every span through docling, DOC_CONCURRENCY at a time; a span that fails yields its reason, never raises."""
+        """Every span through docling, FILE_CONCURRENCY at a time; a span that fails yields its reason, never raises."""
         gate = anyio.Semaphore(self._concurrency)
         outcomes: dict[Span, FileConversion | str] = {}
 
-        async def convert(span: Span, port: FilePort) -> None:
+        async def convert(span: Span, port: DeepFilePort) -> None:
             async with gate:
                 try:
                     options = self._process_options(span, signals, elements)
@@ -340,21 +345,23 @@ class FileProcessor:
                     _ = [group.start_soon(convert, span, port) for span in spans]
                 return outcomes
 
-    async def _process_pdf(self, raw: bytes, name: str, elements: frozenset[Element]) -> Document:
-        """A PDF: liteparse on every page, docling — when present — on the pages its signals route, one Document out."""
+    async def _process_pdf(self, raw: bytes, file: File, elements: frozenset[Element]) -> ParsedFile:
+        """A PDF: liteparse on every page, docling — when present — on the pages its signals route, one ParsedFile out."""
         fast = {page.number: page for page in await self._pages.parse(raw)}
         signals = {number: page.signals for number, page in fast.items()}
         spans = self._process_spans(self._process_route(signals, elements))
-        outcomes = await self._process_convert(raw, name, spans, signals, elements)
+        outcomes = await self._process_convert(raw, file.filename, spans, signals, elements)
         owned = {number for first, last in spans for number in range(first, last + 1)}
         spanned = [self._process_span(span, outcomes[span], fast) for span in spans]
         lone = [self._process_fast(page) for number, page in fast.items() if number not in owned]
-        document = self._process_document(
-            name,
+        document = self._process_parsed(
+            file,
             [*(page for pages, _ in spanned for page in pages), *(page for page, _ in lone)],
             [*(read for _, reads in spanned for read in reads), *(read for _, read in lone)],
         )
-        logger.info("document read", name=name, pages=len(fast), deep=len(document.deep), spans=len(spans), step="DOC")
+        logger.info(
+            "file read", name=file.filename, pages=len(fast), deep=len(document.deep), spans=len(spans), step="FILE"
+        )
         return document
 
     def _process_span(
@@ -538,37 +545,37 @@ class FileProcessor:
         padded = [[*row, *[""] * (width - len(row))] for row in body]
         return pl.DataFrame(padded, schema=dict.fromkeys(names, pl.String()), orient="row")
 
-    async def _process_whole(self, raw: bytes, name: str, fmt: str, elements: frozenset[Element]) -> Document:
+    async def _process_whole(self, raw: bytes, file: File, fmt: str, elements: frozenset[Element]) -> ParsedFile:
         """A non-PDF, whole: docling when it is present, asked and reads the format; anytomd otherwise, and in docling's
         place when docling fails on it."""
-        asked = self._port if self._mode is not DocMode.LITE and fmt in WHOLE else None
+        asked = self._port if self._mode is not FileMode.LITE and fmt in WHOLE else None
         match asked:
             case None:
-                return await self._process_anytomd(raw, name, fmt)
+                return await self._process_anytomd(raw, file, fmt)
             case port:
                 try:
-                    conversion = await port.convert(raw, filename=name, options=self._process_drops(elements))
+                    conversion = await port.convert(raw, filename=file.filename, options=self._process_drops(elements))
                 except FAILURES as error:
                     reason = f"{type(error).__name__}: {error}"
-                    logger.debug("docling document failed, anytomd reads it", name=name, error=reason)
-                    return await self._process_anytomd(raw, name, fmt, fallback=reason)
+                    logger.debug("docling file failed, anytomd reads it", name=file.filename, error=reason)
+                    return await self._process_anytomd(raw, file, fmt, fallback=reason)
                 page = Page(
                     number=1,
                     backend=Backend.DOCLING,
                     signals=(),
                     markdown=EMBEDDED.sub(IMAGE, conversion.markdown or ""),
                 )
-                return self._process_document(name, [page], [self._process_deep(conversion, "docling:", None)])
+                return self._process_parsed(file, [page], [self._process_deep(conversion, "docling:", None)])
 
-    async def _process_anytomd(self, raw: bytes, name: str, fmt: str, *, fallback: str | None = None) -> Document:
-        """anytomd's reading of a whole document: one page, its Markdown cut into heading and text items.
+    async def _process_anytomd(self, raw: bytes, file: File, fmt: str, *, fallback: str | None = None) -> ParsedFile:
+        """anytomd's reading of a whole file: one page, its Markdown cut into heading and text items.
 
         The engine wants the concrete extension — the name's own suffix when it has one, else the detected format."""
-        extension = PurePath(name).suffix.lstrip(".").lower() or fmt
+        extension = PurePath(file.filename).suffix.lstrip(".").lower() or fmt
         conversion = await self._md.convert(raw, extension=extension)
         page = Page(number=1, backend=Backend.ANYTOMD, signals=(), markdown=conversion.markdown, fallback=fallback)
         reading = Reading(self._process_blocks(conversion.markdown), [], [], [])
-        return self._process_document(name, [page], [reading], conversion.warnings)
+        return self._process_parsed(file, [page], [reading], conversion.warnings)
 
     @staticmethod
     def _process_blocks(markdown: str) -> list[Row]:
@@ -589,13 +596,13 @@ class FileProcessor:
         ]
 
     @staticmethod
-    def _process_document(
-        name: str, pages: Iterable[Page], readings: Sequence[Reading], warnings: tuple[str, ...] = ()
-    ) -> Document:
-        """The readings as one Document in page order — a stable sort, each engine's own order kept within a page."""
+    def _process_parsed(
+        file: File, pages: Iterable[Page], readings: Sequence[Reading], warnings: tuple[str, ...] = ()
+    ) -> ParsedFile:
+        """The readings as one ParsedFile in page order — a stable sort, each engine's own order kept within a page."""
         page = attrgetter("page")
-        return Document(
-            name=name,
+        return ParsedFile(
+            file=file,
             pages=tuple(sorted(pages, key=attrgetter("number"))),
             items=pl.DataFrame([row for read in readings for row in read.rows], schema=ITEMS).sort(
                 "page", maintain_order=True
@@ -610,39 +617,38 @@ class FileProcessor:
 
     ##### PUBLIC #####
 
-    async def process(
-        self, source: bytes | Path, *, name: str | None = None, elements: frozenset[Element] = EVERY
-    ) -> Document:
-        """Read one document — the `elements` asked, every one by default —, refused before any engine when too big or
+    async def process(self, file: File, *, elements: frozenset[Element] = EVERY) -> ParsedFile:
+        """Read one file — the `elements` asked, every one by default —, refused before any engine when too big or
         of no format a reader takes."""
-        name = name or (source.name if isinstance(source, Path) else None) or "document"
-        raw = await self._process_read(source, name)
-        logger.debug("doc process", name=name, size=len(raw), mode=str(self._mode), deep=self._port is not None)
-        match self._md.detect(name, raw):
+        raw = await self._process_read(file)
+        logger.debug(
+            "file process", name=file.filename, size=len(raw), mode=str(self._mode), deep=self._port is not None
+        )
+        match self._md.detect(file.filename, raw):
             case None | "zip":
-                msg = f"{name!r} is not one document of a format a reader takes"
+                msg = f"{file.filename!r} is not one file of a format a reader takes"
                 raise UnsupportedFormatError(msg)
             case "pdf":
-                return await self._process_pdf(raw, name, elements)
+                return await self._process_pdf(raw, file, elements)
             case fmt:
-                return await self._process_whole(raw, name, fmt, elements)
+                return await self._process_whole(raw, file, fmt, elements)
 
-    async def text(self, source: bytes | Path, *, name: str | None = None) -> str:
-        """The document as markdown, docling asked only for the scans."""
-        return (await self.process(source, name=name, elements=frozenset({Element.TEXT}))).markdown
+    async def text(self, file: File) -> str:
+        """The file as markdown, docling asked only for the scans."""
+        return (await self.process(file, elements=frozenset({Element.TEXT}))).markdown
 
-    async def tables(self, source: bytes | Path, *, name: str | None = None) -> tuple[Table, ...]:
-        """The document's tables, docling asked only for table pages and scans, no picture exported."""
-        return (await self.process(source, name=name, elements=frozenset({Element.TABLES}))).tables
+    async def tables(self, file: File) -> tuple[Table, ...]:
+        """The file's tables, docling asked only for table pages and scans, no picture exported."""
+        return (await self.process(file, elements=frozenset({Element.TABLES}))).tables
 
-    async def pictures(self, source: bytes | Path, *, name: str | None = None) -> tuple[Picture, ...]:
-        """The document's pictures — docling's alone, on its figure pages, no table structure run."""
-        return (await self.process(source, name=name, elements=frozenset({Element.PICTURES}))).pictures
+    async def pictures(self, file: File) -> tuple[Picture, ...]:
+        """The file's pictures — docling's alone, on its figure pages, no table structure run."""
+        return (await self.process(file, elements=frozenset({Element.PICTURES}))).pictures
 
-    async def formulas(self, source: bytes | Path, *, name: str | None = None) -> tuple[Formula, ...]:
-        """The document's formulas — docling's alone, on every routed page, no table structure or picture run."""
-        return (await self.process(source, name=name, elements=frozenset({Element.FORMULAS}))).formulas
+    async def formulas(self, file: File) -> tuple[Formula, ...]:
+        """The file's formulas — docling's alone, on every routed page, no table structure or picture run."""
+        return (await self.process(file, elements=frozenset({Element.FORMULAS}))).formulas
 
-    async def sections(self, source: bytes | Path, *, name: str | None = None) -> list[Section]:
+    async def sections(self, file: File) -> list[Section]:
         """Every heading with the body text under it, read as `text` reads."""
-        return (await self.process(source, name=name, elements=frozenset({Element.TEXT}))).sections
+        return (await self.process(file, elements=frozenset({Element.TEXT}))).sections

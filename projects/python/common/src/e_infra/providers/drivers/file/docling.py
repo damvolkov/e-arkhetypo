@@ -25,7 +25,7 @@ import anyio
 import msgspec
 
 from e_infra.infra.config.providers import DoclingImages, DoclingPipeline
-from e_infra.infra.errors import DocumentError, HTTPError, HTTPTimeoutError, ProviderError
+from e_infra.infra.errors import FileError, HTTPError, HTTPTimeoutError, ProviderError
 from e_infra.infra.logger import logger
 from e_infra.ports.file import Document, FileConversion
 from e_infra.ports.provider import Isolation, Locality, ProviderSpec, Workload
@@ -95,7 +95,7 @@ class DoclingOptions(TypedDict):
 
 ##### DRIVER #####
 class DoclingDriver:
-    """docling-serve behind `FilePort`: conversions as server tasks, options from DoclingSettings."""
+    """docling-serve behind `DeepFilePort`: conversions as server tasks, options from DoclingSettings."""
 
     spec: ClassVar[ProviderSpec] = ProviderSpec(
         "docling-serve", Locality.REMOTE, Workload.IO_BOUND, Isolation.LOOP, fork_safe=True
@@ -107,7 +107,7 @@ class DoclingDriver:
         match url:
             case None:
                 msg = "DOCLING_URL is unset: there is no docling-serve to speak to"
-                raise DocumentError(msg)
+                raise FileError(msg)
             case _:
                 self._url = str(url).rstrip("/")
 
@@ -177,7 +177,7 @@ class DoclingDriver:
                 case state if state in FAILED:
                     msg = f"docling task {task} {state}: {status.get('error_message') or 'no reason given'}"
                     logger.error("docling task failed", task=task, state=state, reason=status.get("error_message"))
-                    raise DocumentError(msg)
+                    raise FileError(msg)
                 case _:
                     await anyio.sleep(min(interval, self._common_remaining(deadline)))
 
@@ -262,7 +262,7 @@ class DoclingDriver:
                 return self._convert_result(await self._common_call("GET", f"/v1/result/{task}", deadline))
             case submitted:
                 msg = f"docling accepted the conversion without a task id: {dict(submitted)}"
-                raise DocumentError(msg)
+                raise FileError(msg)
 
     @classmethod
     async def present(

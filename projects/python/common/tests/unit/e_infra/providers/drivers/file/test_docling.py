@@ -15,8 +15,8 @@ from e_infra.infra.config.providers import (
     DoclingPipeline,
     DoclingTables,
 )
-from e_infra.infra.errors import DocumentError, HTTPError, HTTPTimeoutError, ProviderError
-from e_infra.ports.file import FileConversion, FilePort
+from e_infra.infra.errors import FileError, HTTPError, HTTPTimeoutError, ProviderError
+from e_infra.ports.file import DeepFilePort, FileConversion
 from e_infra.providers.drivers.file.docling import DoclingDriver
 from unit.e_infra.conftest import docling_args
 from unit.e_infra.providers.drivers.conftest import DOWN
@@ -29,13 +29,13 @@ if TYPE_CHECKING:
 
 
 async def test_port_shape(http: HTTPPort) -> None:
-    assert isinstance(DoclingDriver(http, **docling_args(url="http://docling:5001")), FilePort)
+    assert isinstance(DoclingDriver(http, **docling_args(url="http://docling:5001")), DeepFilePort)
     assert DoclingDriver.spec.name == "docling-serve"
 
 
 async def test_no_url_no_driver(http: HTTPPort) -> None:
     """DOCLING_URL unset names no docling: the driver refuses to exist, the root never builds one."""
-    with pytest.raises(DocumentError, match="DOCLING_URL"):
+    with pytest.raises(FileError, match="DOCLING_URL"):
         DoclingDriver(http, **docling_args())
 
 
@@ -109,7 +109,7 @@ async def test_defaults_ask_markdown_json_and_embedded_pictures(docling_server: 
 
 async def test_a_failed_task_raises_with_its_reason(docling_server: Any, http: HTTPPort) -> None:
     async with DoclingDriver(http, **docling_args(url=docling_server.url)) as adapter:
-        with pytest.raises(DocumentError, match="docling task fail failure: bad pdf"):
+        with pytest.raises(FileError, match="docling task fail failure: bad pdf"):
             await adapter.convert("https://example.org/fail")
 
 
@@ -182,7 +182,7 @@ async def test_a_request_past_the_deadline_times_out_never_cancels(docling_serve
 
 async def test_lifecycle_and_the_failures_are_logged(docling_server: Any, http: HTTPPort, logs: Logs) -> None:
     async with DoclingDriver(http, **docling_args(url=docling_server.url)) as adapter:
-        with pytest.raises(DocumentError):
+        with pytest.raises(FileError):
             await adapter.convert("https://example.org/fail")
         docling_server.handler.ready = False
         with pytest.raises(ProviderError):

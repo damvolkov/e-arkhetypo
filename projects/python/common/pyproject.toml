@@ -151,6 +151,10 @@ include = ["src/", "tests/"]
 roots = ["src", "tests"]
 catalog = ["eager"]
 
+[tool.law.profiles.op]
+### import-based package discovery (`FinderModule`) leaves `ops/file`, which is about files; e-law 0.15.0's catalog names the category by default (edamlabs/e-law#51), the pinned law of this project's gate does not yet (Damien, 23/12).
+categories = ["module"]
+
 [tool.law.profiles.infra]
 ### the house's default categories, `state` (the typed root's mechanics: `State`, `Branch[T]`) and `ports` (the shapes
 ### the floor's own mechanisms take: `SealablePort`) — Damien, 16/12.
@@ -887,14 +891,6 @@ rule = "symbolon.ports-only-protocols"
 path = "src/e_infra/ports/watch.py"
 reach = "file"
 reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
-rule = "natures.layer-root"
-path = "src/e_infra/processors"
-reach = "file"
-reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
 approved = "Damien, 2026-12-02"
 expires = "2027-03-31"
 

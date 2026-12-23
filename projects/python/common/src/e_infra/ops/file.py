@@ -1,49 +1,29 @@
-"""ops/file: what a file is and what a package holds — deterministic detection, and discovery over a package.
+"""ops/file: deterministic file format detection (`FileDetector`) and the identity of bytes in hand (`file_identify`).
 
 ``FileDetector`` names a file from its name and first 64 KiB, Rust and stdlib only, each layer asked in order and the
 first that decides named in ``because``: anytomd's ``detect_format`` (magic bytes, then extension) — behind ZIP magic,
 ``detect_zip_format`` names the office format —, tree-sitter-language-pack's grammar by file name (an extension, or a
 known name: ``Dockerfile``, ``Makefile``) then by content (a shebang), ``mimetypes``, and a text sniff (UTF-8, no NUL):
 text nobody named is ``html`` when its head is a page, else ``txt``; binary nobody reads has no format. Which reader a
-detection goes to is the caller's table, never this module's.
-
-``FileFinder``: agnostic discovery over an installed package — modules, classes, functions.
-
-The sweep is single-level and import-based: files of the package directory, subpackages excluded — unless
-``recursive``, which walks every folder below it too (a namespace tree, no ``__init__`` needed) and names a module by
-its dotted path under the package; discovery means importing, so a module that fails on import fails the sweep. Symbols are *own* only:
-re-exported names never count. A leading underscore is private at file level too: ``_helpers.py`` is
-imported never and seen never. ``discover`` dispatches on the target's type: a ``Kind`` sweeps a
-category, a base class selects its subclasses (never itself), a module reads that module alone, a
-predicate decides freely; ``pattern`` filters the resulting names. ``adiscover``/``asummaries``
-offload the import walk to a thread."""
+detection goes to is the caller's table, never this module's. ``file_identify`` is the `File` of bytes in hand: its id
+the content hash, its MIME what detection names."""
 
 import codecs
-import functools
-import importlib
-import inspect
 import mimetypes
-import pkgutil
 import re
 from enum import StrEnum, auto
-from pathlib import Path, PurePath
-from types import FunctionType, ModuleType
-from typing import TYPE_CHECKING, Final, TypeIs
+from pathlib import PurePath
+from typing import Final
 
 import anyio
 import msgspec
 from anytomd import detect_format, detect_zip_format
 from tree_sitter_language_pack import detect_language, detect_language_from_content
 
-from e_infra.infra.errors import FileError
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
-
+from e_infra.models.shared.file import File, FileMemory, FileSource
+from e_infra.ops.hash import hash_bytes
 
 ##### TYPES #####
-type Owned = type | FunctionType
-type Member = Owned | ModuleType
 ### the window detection reads: every magic number and a shebang sit well inside it.
 HEAD: Final[int] = 65_536
 TEXT: Final[str] = "txt"
@@ -52,14 +32,6 @@ HTML: Final[str] = "html"
 MARKUP: Final[re.Pattern[str]] = re.compile(
     r"\A\ufeff?\s*(?:<!--.*?-->\s*)*<(?:!doctype\s+html|html)\b", re.IGNORECASE | re.DOTALL
 )
-
-
-class Kind(StrEnum):
-    """The kinds of symbol a file's structure lists: modules, classes and functions."""
-
-    MODULES = auto()
-    CLASSES = auto()
-    FUNCTIONS = auto()
 
 
 class FileLayer(StrEnum):
@@ -147,123 +119,13 @@ class FileDetector:
         return self.classify(source.name, head if head is not None else await self._detect_head(source))
 
 
-##### FINDER #####
-class FileFinder:
-    """Walk a package once; ``discover`` answers whatever ``target`` asks and nothing else."""
-
-    __slots__ = ("_package", "_recursive", "_skip")
-
-    def __init__(self, package: str, *, skip: frozenset[str] = frozenset(), recursive: bool = False) -> None:
-        self._package = package
-        self._skip = skip
-        self._recursive = recursive
-
-    ##### PRIVATE #####
-
-    def _common_names(self, package: ModuleType) -> list[str]:
-        """The module names to sweep: the directory's own files, or every file below it as a dotted path."""
-        match self._recursive:
-            case True:
-                return sorted(
-                    {
-                        ".".join(path.relative_to(root).with_suffix("").parts)
-                        for root in map(Path, package.__path__)
-                        for path in root.rglob("*.py")
-                        if not any(part.startswith("_") for part in path.relative_to(root).parts)
-                    }
-                )
-            case _:
-                return [info.name for info in pkgutil.iter_modules(package.__path__) if not info.ispkg]
-
-    def _common_modules(self) -> dict[str, ModuleType]:
-        package = importlib.import_module(self._package)
-        return {
-            name: importlib.import_module(f"{self._package}.{name}")
-            for name in self._common_names(package)
-            if not name.startswith("_") and name not in self._skip
-        }
-
-    @staticmethod
-    def _common_own[M: Owned](mod: ModuleType, predicate: Callable[[Owned], TypeIs[M]]) -> dict[str, M]:
-        return {
-            name: obj
-            for name, obj in vars(mod).items()
-            if not name.startswith("_") and predicate(obj) and obj.__module__ == mod.__name__
-        }
-
-    def _common_classes(self, modules: dict[str, ModuleType], of_base: type | None = None) -> dict[str, type]:
-        return {
-            name: obj
-            for module in modules.values()
-            for name, obj in self._common_own(module, inspect.isclass).items()
-            ### a base selects its subclasses, never itself — even when it lives in the swept package.
-            if of_base is None or (issubclass(obj, of_base) and obj is not of_base)
-        }
-
-    def _common_functions(self, modules: dict[str, ModuleType]) -> dict[str, FunctionType]:
-        return {
-            name: obj
-            for module in modules.values()
-            for name, obj in self._common_own(module, inspect.isfunction).items()
-        }
-
-    def _common_select(
-        self,
-        target: Kind | type | ModuleType | Callable[[Owned], bool],
-        modules: dict[str, ModuleType],
-        pattern: re.Pattern[str] | None,
-    ) -> dict[str, Member]:
-        match target:
-            case Kind.MODULES:
-                found: Mapping[str, Member] = modules
-            case Kind.CLASSES:
-                found = self._common_classes(modules)
-            case Kind.FUNCTIONS:
-                found = self._common_functions(modules)
-            case ModuleType() as module:
-                found = {**self._common_own(module, inspect.isclass), **self._common_own(module, inspect.isfunction)}
-            case type() as base:
-                found = self._common_classes(modules, base)
-            case predicate if callable(predicate):
-                found = {
-                    k: v
-                    for k, v in {**self._common_classes(modules), **self._common_functions(modules)}.items()
-                    if predicate(v)
-                }
-            case unknown:
-                msg = f"Unsupported discover target: {unknown!r}"
-                raise FileError(msg)
-        match pattern:
-            case None:
-                return dict(found)
-            case rx:
-                return {name: obj for name, obj in found.items() if rx.search(name)}
-
-    ############################################################
-
-    ##### PUBLIC #####
-
-    @staticmethod
-    def summary(module: ModuleType) -> str:
-        """The module's top description — its first docstring line, ``<path>: <summary>.`` by contract."""
-        return lines[0] if (lines := (inspect.getdoc(module) or "").splitlines()) else ""
-
-    def discover(
-        self, target: Kind | type | ModuleType | Callable[[Owned], bool], *, pattern: re.Pattern[str] | None = None
-    ) -> dict[str, Member]:
-        """Return ``{name: object}`` for whatever ``target`` selects across the package's modules."""
-        return self._common_select(target, self._common_modules(), pattern)
-
-    def summaries(self) -> dict[str, str]:
-        """One-line description per module of the package — what a display surface renders."""
-        return {name: self.summary(mod) for name, mod in self._common_modules().items()}
-
-    async def asummaries(self) -> dict[str, str]:
-        """``summaries`` off the event loop, for the display surfaces that live inside a running app."""
-        return await anyio.to_thread.run_sync(self.summaries)
-
-    async def adiscover(
-        self, target: Kind | type | ModuleType | Callable[[Owned], bool], *, pattern: re.Pattern[str] | None = None
-    ) -> dict[str, Member]:
-        """``discover`` off the event loop: the import walk is CPU/IO work, not async I/O."""
-        return await anyio.to_thread.run_sync(functools.partial(self.discover, target, pattern=pattern))
+##### IDENTITY #####
+def file_identify(data: bytes, filename: str, *, source: FileSource = FileSource.UPLOAD) -> File:
+    """The `File` of bytes in hand: its id the content hash, its MIME what `FileDetector` names from the name and head."""
+    return File(
+        id=hash_bytes(data),
+        source=source,
+        filename=filename,
+        mime_type=FileDetector.classify(filename, data[:HEAD]).mime,
+        location=FileMemory(data),
+    )

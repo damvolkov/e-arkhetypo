@@ -58,7 +58,7 @@
 - kind: op
   home: ["src/*/ops/**/*.py"]
   thresholds: {cap: 20}
-  categories: [algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, registry, snap, tui, wrappers, schema, net, signal, stream, time, vector]
+  categories: [algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, module, registry, snap, tui, wrappers, schema, net, signal, stream, time, vector]
 
 - kind: layer
   home: ["src/*/*.py", "src/*/*/**/*.py"]

@@ -20,12 +20,12 @@ def registry(repo: Path) -> CodeRegistry:
 
 async def test_every_level_of_the_hierarchy_is_registered_by_path(registry: CodeRegistry) -> None:
     assert registry["e_infra"].kind is Kind.PACKAGE
-    assert registry["e_infra.ops.file"].kind is Kind.MODULE
-    assert str(registry["e_infra.ops.file"].doc).startswith("ops/file: what a file is")
-    finder = registry["e_infra.ops.file.FileFinder"]
+    assert registry["e_infra.ops.module"].kind is Kind.MODULE
+    assert str(registry["e_infra.ops.module"].doc).startswith("ops/module: agnostic discovery")
+    finder = registry["e_infra.ops.module.FinderModule"]
     assert finder.kind is Kind.CLASS
-    assert finder.parent == "e_infra.ops.file"
-    method = registry["e_infra.ops.file.FileFinder._common_modules"]
+    assert finder.parent == "e_infra.ops.module"
+    method = registry["e_infra.ops.module.FinderModule._common_modules"]
     assert method.kind is Kind.METHOD
     assert method.private
     assert registry["e_infra.ops.compose.COMPOSE_FILE"].value == "'compose.yml'"
@@ -39,7 +39,7 @@ async def test_module_facts_read_the_source_without_importing(registry: CodeRegi
     assert {"e_infra.infra.config.infra", "e_infra.infra.config.providers"} <= set(settings.imports)
     crypto = registry["e_infra.ops.crypto.Crypto.hash_password"]
     assert crypto.signature == "async def hash_password(self, password: str) -> str"
-    assert str(registry["e_infra.ops.file.FileFinder.adiscover"].signature).startswith(
+    assert str(registry["e_infra.ops.module.FinderModule.adiscover"].signature).startswith(
         "async def adiscover(self, target"
     )
     assert (
@@ -48,21 +48,21 @@ async def test_module_facts_read_the_source_without_importing(registry: CodeRegi
 
 
 async def test_discover_sweeps_selects_and_filters(registry: CodeRegistry) -> None:
-    assert {"e_infra.ops.file.FileFinder", "e_infra.ops.compose.StackCompose"} <= set(registry.discover(Kind.CLASS))
+    assert {"e_infra.ops.module.FinderModule", "e_infra.ops.compose.StackCompose"} <= set(registry.discover(Kind.CLASS))
     found = registry.discover("BaseSettings")
     assert "e_infra.infra.config.infra.InfraSettings" in found
     assert "e_infra.infra.state.State" not in found  ### syntactic bases only: State names nothing.
     async_defs = registry.discover(lambda sym: str(sym.signature).startswith("async def"))
-    assert "e_infra.ops.file.FileFinder.adiscover" in async_defs
-    assert set(registry.discover(Kind.MODULE, pattern=re.compile("^file$"))) == {"e_infra.ops.file"}
+    assert "e_infra.ops.module.FinderModule.adiscover" in async_defs
+    assert set(registry.discover(Kind.MODULE, pattern=re.compile("^module$"))) == {"e_infra.ops.module"}
     with pytest.raises(RegistryError, match="Unsupported discover target"):
         registry.discover(cast("Any", 42))
 
 
 async def test_children_and_mapping_surface(registry: CodeRegistry) -> None:
     ops = registry.children("e_infra.ops")
-    assert {"e_infra.ops.compose", "e_infra.ops.file", "e_infra.ops.registry"} <= set(ops)
-    assert "e_infra.ops.file.FileFinder" not in ops  ### one level down, never deeper
+    assert {"e_infra.ops.compose", "e_infra.ops.module", "e_infra.ops.registry"} <= set(ops)
+    assert "e_infra.ops.module.FinderModule" not in ops  ### one level down, never deeper
     assert "e_infra.ops.registry" in registry
     assert len(registry) == len(registry.scan())
     assert set(iter(registry)) == set(registry.scan())

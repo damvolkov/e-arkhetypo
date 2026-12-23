@@ -7,7 +7,7 @@ provider branch; no upper layer imports a library's own.
 
 A provider fails as a **driver** (`DriverError`: a system outside the process) or as an **adapter** (`AdapterError`: a
 library inside it). A capability met on both natures raises an error that is honestly both: `CacheError` (theine in
-memory, Postgres over the wire) and `DocumentError` (docling-serve over HTTP, docling in process) inherit
+memory, Postgres over the wire) and `FileError` (docling-serve over HTTP, docling in process) inherit
 `DriverError` and `AdapterError` at once, so `except DriverError` and `except AdapterError` each catch the failure of
 the nature they guard."""
 
@@ -117,8 +117,8 @@ class CacheError(DriverError, AdapterError):
     """A cache that is not open, or whose backend failed — the capability is met in memory and over the wire."""
 
 
-class DocumentError(DriverError, AdapterError):
-    """A document conversion that failed — the capability is met by a server and by a library in process."""
+class FileError(DriverError, AdapterError):
+    """A file reading that failed — the capability is met by a server and by a library in process."""
 
 
 ##### ENGINES #####
@@ -224,8 +224,8 @@ class RegistryError(OpsError, ValueError):
     """An empty scope, a syntax the parser refuses, or a discover target the registry will not interpret."""
 
 
-class FileError(OpsError, TypeError):
-    """A discover target the file tool refuses to interpret."""
+class ModuleError(OpsError, TypeError):
+    """A discover target the module tool refuses to interpret."""
 
 
 class LogoError(OpsError, ValueError):

@@ -5,7 +5,7 @@
   attributes: [spec]
   thresholds: {lines: 500, companions: 3, cap: 20}
   companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
-  categories: [store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer]
+  categories: [store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer]
 
 - kind: adapter
   home: ["src/*/providers/adapters/*/*.py", "src/*/providers/adapters/*/*/*.py"]
@@ -14,7 +14,7 @@
   attributes: [spec]
   thresholds: {lines: 500, companions: 3, cap: 20}
   companions: [models, ports, wires, auth, bank, vendor, base, handle, nodes]
-  categories: [store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer]
+  categories: [store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer]
 
 - kind: engine
   home: ["src/*/engines/**/*.py"]
@@ -58,7 +58,7 @@
 - kind: op
   home: ["src/*/ops/**/*.py"]
   thresholds: {cap: 20}
-  categories: [algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, registry, snap, tui, wrappers, schema, net, signal, stream, time, vector]
+  categories: [algorithm, compose, crypto, file, hash, image, lexical, parser, pattern, module, registry, snap, tui, wrappers, schema, net, signal, stream, time, vector]
 
 - kind: layer
   home: ["src/*/*.py", "src/*/*/**/*.py"]

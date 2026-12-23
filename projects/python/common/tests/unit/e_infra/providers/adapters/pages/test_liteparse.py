@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING, Final
 
 import pytest
 
-from e_infra.infra.config.processors import DocSignal
 from e_infra.infra.errors import ParseError, ProviderError
+from e_infra.models.shared.file import FileSignal
 from e_infra.ports.pages import FastPage, PagesPort
 from e_infra.providers.adapters.pages.liteparse import LiteparseAdapter
 from unit.e_infra.conftest import liteparse_args
@@ -14,7 +14,7 @@ from unit.e_infra.conftest import liteparse_args
 if TYPE_CHECKING:
     from unit.e_infra.conftest import Logs
 
-FILING: Final[Path] = Path(__file__).resolve().parents[5] / "resources" / "documents" / "filing.pdf"
+FILING: Final[Path] = Path(__file__).resolve().parents[5] / "resources" / "files" / "filing.pdf"
 TEXT, WORKFORCE, STATEMENT, SCAN = 1, 2, 3, 4
 
 
@@ -24,8 +24,8 @@ async def test_liteparse_signals_tell_text_tables_and_scans_apart() -> None:
         read = {page.number: page for page in await pages.parse(FILING.read_bytes())}
     assert all(isinstance(page, FastPage) for page in read.values())
     assert read[TEXT].signals == read[WORKFORCE].signals == ()
-    assert DocSignal.TABLE in read[STATEMENT].signals
-    assert {DocSignal.SCANNED, DocSignal.IMAGES} <= set(read[SCAN].signals)
+    assert FileSignal.TABLE in read[STATEMENT].signals
+    assert {FileSignal.SCANNED, FileSignal.IMAGES} <= set(read[SCAN].signals)
 
 
 async def test_liteparse_blocks_carry_tables_and_headings() -> None:

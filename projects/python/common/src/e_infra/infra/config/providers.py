@@ -252,10 +252,10 @@ class ProviderSettings(BaseSettings):
     MD_EXTRACT_COMMENTS: bool = False
 
     ### LITEPARSE
-    DOC_WORKERS: NonNegativeInt = 0
-    DOC_OCR: bool = False
-    DOC_TESSDATA: Path | None = None
-    DOC_OCR_LANGUAGE: str = "eng"
+    FILE_WORKERS: NonNegativeInt = 0
+    FILE_OCR: bool = False
+    FILE_TESSDATA: Path | None = None
+    FILE_OCR_LANGUAGE: str = "eng"
 
     ### OXIGRAPH
     ### rows a `select` takes from the store per thread hop: the stream's grain.

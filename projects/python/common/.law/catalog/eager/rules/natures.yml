@@ -1860,7 +1860,7 @@
           src/pkg/providers/adapters/insurer/azs/issue/car/adapter.py: "class AZSCarIssueAdapter: ...\n"
 
 - id: natures.driver-category
-  message: "the folders directly under `providers/drivers/` are the house's provider categories (store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer; the second level is the capability), never discovered: a business category (an `insurer`) is the project's own, added in `[tool.law.profiles.driver] categories = [...]` in pyproject.toml (`[profiles.driver]` in law.toml) before its folder appears; the declared list extends the default"
+  message: "the folders directly under `providers/drivers/` are the house's provider categories (store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer; the second level is the capability), never discovered: a business category (an `insurer`) is the project's own, added in `[tool.law.profiles.driver] categories = [...]` in pyproject.toml (`[profiles.driver]` in law.toml) before its folder appears; the declared list extends the default"
   tags: {law: "1", set: [OST, GENOS], principle: Rooted}
   severity: error
   check:
@@ -1879,9 +1879,11 @@
     invalid:
       - files:
           src/pkg/providers/drivers/service/web.py: "class WebDriver: ...\n"
+      - files:
+          src/pkg/providers/drivers/document/ipid.py: "class IpidDriver: ...\n"
 
 - id: natures.adapter-category
-  message: "the folders directly under `providers/adapters/` are the house's provider categories (store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer; the second level is the capability), never discovered: a business category is the project's own, added in `[tool.law.profiles.adapter] categories = [...]` in pyproject.toml (`[profiles.adapter]` in law.toml) before its folder appears; the declared list extends the default"
+  message: "the folders directly under `providers/adapters/` are the house's provider categories (store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer; the second level is the capability), never discovered: a business category is the project's own, added in `[tool.law.profiles.adapter] categories = [...]` in pyproject.toml (`[profiles.adapter]` in law.toml) before its folder appears; the declared list extends the default"
   tags: {law: "1", set: [OST, GENOS], principle: Rooted}
   severity: error
   check:
@@ -1893,13 +1895,15 @@
   cases:
     valid:
       - files:
-          src/pkg/providers/adapters/document/redis.py: "class RedisAdapter: ...\n"
+          src/pkg/providers/adapters/file/redis.py: "class RedisAdapter: ...\n"
     invalid:
       - files:
           src/pkg/providers/adapters/watch/kafka.py: "class KafkaAdapter: ...\n"
+      - files:
+          src/pkg/providers/adapters/document/redis.py: "class RedisAdapter: ...\n"
 
 - id: natures.ports-category
-  message: "`ports/providers/` and `models/providers/` are cut straight by category (class 4.3): a port is the shape of the plug, named by capability, and does not know whether a driver or an adapter meets it — each entry is a declared driver or adapter category (store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer, and those the project adds), or the tree's `base` or `state`"
+  message: "`ports/providers/` and `models/providers/` are cut straight by category (class 4.3): a port is the shape of the plug, named by capability, and does not know whether a driver or an adapter meets it — each entry is a declared driver or adapter category (store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer, and those the project adds), or the tree's `base` or `state`"
   tags: {law: "1", set: [NATURES, KATOPTRON, GENOS], principle: Rooted}
   severity: warning
   check:
@@ -1911,7 +1915,7 @@
   cases:
     valid:
       - files:
-          src/pkg/ports/providers/document.py: "class IpidPort: ...\n\n\nclass DocPort: ...\n"
+          src/pkg/ports/providers/file.py: "class IpidPort: ...\n\n\nclass DocPort: ...\n"
           src/pkg/ports/providers/base.py: "class ProviderPort: ...\n"
           src/pkg/models/providers/store.py: "class Row: ...\n"
           src/pkg/models/providers/state.py: "class ProvidersState: ...\n"
@@ -1946,7 +1950,7 @@
           src/pkg/api/lifespan/providers/built.py: "class Built: ...\n"
 
 - id: natures.mirror-drivers
-  message: "the mirror of a GENOS layer inherits its categories: under `api/lifespan/providers/drivers/`, a module or folder is a declared driver category (store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer, and those the project adds), or the tree's `base` or `state`"
+  message: "the mirror of a GENOS layer inherits its categories: under `api/lifespan/providers/drivers/`, a module or folder is a declared driver category (store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer, and those the project adds), or the tree's `base` or `state`"
   tags: {law: "1", set: [NATURES, KATOPTRON, GENOS], principle: Rooted}
   severity: warning
   check:
@@ -1968,7 +1972,7 @@
           src/pkg/api/lifespan/providers/drivers/service.py: "def open_web(): ...\n"
 
 - id: natures.mirror-adapters
-  message: "the mirror of a GENOS layer inherits its categories: under `api/lifespan/providers/adapters/`, a module or folder is a declared adapter category (store, model, speech, document, search, queue, observe, gate, notify, secret, compute, media, http, peer, and those the project adds), or the tree's `base` or `state`"
+  message: "the mirror of a GENOS layer inherits its categories: under `api/lifespan/providers/adapters/`, a module or folder is a declared adapter category (store, model, speech, file, search, queue, observe, gate, notify, secret, compute, media, http, peer, and those the project adds), or the tree's `base` or `state`"
   tags: {law: "1", set: [NATURES, KATOPTRON, GENOS], principle: Rooted}
   severity: warning
   check:
@@ -1980,7 +1984,7 @@
   cases:
     valid:
       - files:
-          src/pkg/api/lifespan/providers/adapters/document.py: "def open_document(): ...\n"
+          src/pkg/api/lifespan/providers/adapters/file.py: "def open_file(): ...\n"
     invalid:
       - files:
           src/pkg/api/lifespan/providers/adapters/watch.py: "def open_watch(): ...\n"
@@ -2887,16 +2891,16 @@
     valid:
       - files:
           src/pkg/ports/providers/base.py: "from typing import Protocol\n\n\nclass LifecycleProviderPort(Protocol): ...\n"
-          src/pkg/ports/providers/document.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass IpidPort(LifecycleProviderPort): ...\n"
-          src/pkg/providers/drivers/document/ipid/driver.py: "from pkg.ports.providers.document import IpidPort\n\n\nclass FilesIpidDriver(IpidPort): ...\n"
+          src/pkg/ports/providers/file.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass IpidPort(LifecycleProviderPort): ...\n"
+          src/pkg/providers/drivers/file/ipid/driver.py: "from pkg.ports.providers.file import IpidPort\n\n\nclass FilesIpidDriver(IpidPort): ...\n"
       - files:
           src/pkg/ports/providers/base.py: "from typing import Protocol\n\n\nclass LifecycleProviderPort(Protocol): ...\n"
           src/pkg/providers/drivers/http/client.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass HTTPDriver(LifecycleProviderPort): ...\n"
     invalid:
       - files:
           src/pkg/ports/providers/base.py: "from typing import Protocol\n\n\nclass LifecycleProviderPort(Protocol): ...\n"
-          src/pkg/ports/providers/document.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass IpidPort(LifecycleProviderPort): ...\n"
-          src/pkg/providers/drivers/document/ipid/driver.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass FilesIpidDriver(LifecycleProviderPort): ...\n"
+          src/pkg/ports/providers/file.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass IpidPort(LifecycleProviderPort): ...\n"
+          src/pkg/providers/drivers/file/ipid/driver.py: "from pkg.ports.providers.base import LifecycleProviderPort\n\n\nclass FilesIpidDriver(LifecycleProviderPort): ...\n"
 - id: natures.entity-sibling
   message: "a companion beside several entities is the family's or one entity's: in a folder of entities (`logic/agents/`, `logic/tools/` — a module or a folder holding a class that bears the surname of a folder above it), a declared companion that no entity reads is nobody's and goes; one that a single entity reads is that entity's and lives in its package (`<entity>/models.py`); one that several read is the family's, which is its `base.py` (or the folder's `ports.py`): a loose `models.py` or `bank.py` shared by siblings has its content moved there"
   tags: {law: "1", set: OST, principle: Rooted}

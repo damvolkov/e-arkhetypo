@@ -24,7 +24,6 @@ from psqlpy import ConnectionPool
 from pydantic import HttpUrl, PostgresDsn, RedisDsn, Secret, SecretStr
 
 from e_infra.infra.background import SETTLED, BackgroundState
-from e_infra.infra.config.processors import DocMode, DocSignal
 from e_infra.infra.config.providers import (
     DoclingBackend,
     DoclingFormat,
@@ -32,6 +31,8 @@ from e_infra.infra.config.providers import (
     DoclingTables,
     OTelProtocol,
 )
+from e_infra.models.shared.file import File, FileMode, FilePath, FileSignal, FileSource
+from e_infra.ops.file import file_identify
 from e_infra.providers.drivers.database.asyncpg import AsyncpgDriver
 
 if TYPE_CHECKING:
@@ -431,17 +432,32 @@ def anytomd_args(**over: Any) -> dict[str, Any]:
     } | over
 
 
-def doc_args(**over: Any) -> dict[str, Any]:
-    """The keyword arguments of a `DocProcessor`, the measured defaults, the overrides on top."""
+def file_args(**over: Any) -> dict[str, Any]:
+    """The keyword arguments of a `FileProcessor`, the measured defaults, the overrides on top."""
     return {
         "concurrency": 2,
         "span": 64,
         "gap": 1,
-        "mode": DocMode.HYBRID,
-        "route": (DocSignal.TABLE, DocSignal.GRAPHICS, DocSignal.SCANNED, DocSignal.IMAGES),
+        "mode": FileMode.HYBRID,
+        "route": (FileSignal.TABLE, FileSignal.GRAPHICS, FileSignal.SCANNED, FileSignal.IMAGES),
         "tables": DoclingTables.ACCURATE,
         "max_input_bytes": 100 * 1024 * 1024,
     } | over
+
+
+def file_of(source: bytes | Path, name: str | None = None) -> File:
+    """The `File` a reader is handed: a path read from disk, bytes identified by their hash."""
+    match source:
+        case Path():
+            return File(
+                id=source.name,
+                source=FileSource.DISK,
+                filename=name or source.name,
+                mime_type=None,
+                location=FilePath(source),
+            )
+        case _:
+            return file_identify(source, name or "document")
 
 
 PACE: Final[dict[str, Any]] = {

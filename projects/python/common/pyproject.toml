@@ -151,6 +151,10 @@ include = ["src/", "tests/"]
 roots = ["src", "tests"]
 catalog = ["eager"]
 
+[tool.law.profiles.op]
+### import-based package discovery (`FinderModule`) leaves `ops/file`, which is about files; e-law 0.15.0's catalog names the category by default (edamlabs/e-law#51), the pinned law of this project's gate does not yet (Damien, 23/12).
+categories = ["module"]
+
 [tool.law.profiles.infra]
 ### the house's default categories, `state` (the typed root's mechanics: `State`, `Branch[T]`) and `ports` (the shapes
 ### the floor's own mechanisms take: `SealablePort`) — Damien, 16/12.
@@ -252,7 +256,7 @@ approved = "Damien, 2026-12-02"
 
 [[tool.law.exception]]
 rule = "symbolon.no-object"
-path = "src/e_infra/ports/documents.py"
+path = "src/e_infra/ports/file.py"
 reach = "pragma"
 reason = "msgspec cannot type JSON recursively: a document is a mapping of any JSON value."
 approved = "Damien, 2026-12-02"
@@ -350,7 +354,7 @@ approved = "Damien, 2026-12-02"
 
 [[tool.law.exception]]
 rule = "symbolon.typed"
-path = "tests/unit/e_infra/providers/drivers/documents/test_docling.py"
+path = "tests/unit/e_infra/providers/drivers/file/test_docling.py"
 reach = "pragma"
 reason = "The test passes a wrong-typed source on purpose: the driver's runtime refusal is what it proves."
 approved = "Damien, 2026-12-02"
@@ -668,7 +672,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "natures.ports-layer"
-path = "src/e_infra/ports/documents.py"
+path = "src/e_infra/ports/file.py"
 reach = "file"
 reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
 approved = "Damien, 2026-12-02"
@@ -676,7 +680,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "symbolon.no-object"
-path = "src/e_infra/ports/documents.py"
+path = "src/e_infra/ports/file.py"
 reach = "file"
 reason = "anything at all is this value's contract (an event, a payload cell, a struct field): the renewal (TODO_renewal 8) types it where a narrower type exists."
 approved = "Damien, 2026-12-02"
@@ -684,7 +688,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "symbolon.ports-only-protocols"
-path = "src/e_infra/ports/documents.py"
+path = "src/e_infra/ports/file.py"
 reach = "file"
 reason = "ports/ is still flat by capability, values beside Protocols: the renewal (TODO_renewal 6-7) regroups it by layer and moves values to models.py."
 approved = "Damien, 2026-12-02"
@@ -891,16 +895,8 @@ approved = "Damien, 2026-12-02"
 expires = "2027-03-31"
 
 [[tool.law.exception]]
-rule = "natures.layer-root"
-path = "src/e_infra/processors"
-reach = "file"
-reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
-approved = "Damien, 2026-12-02"
-expires = "2027-03-31"
-
-[[tool.law.exception]]
 rule = "stratify.entity-companions"
-path = "src/e_infra/processors/doc.py"
+path = "src/e_infra/processors/file.py"
 reach = "file"
 reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
 approved = "Damien, 2026-12-02"
@@ -908,7 +904,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "stratify.entity-lines"
-path = "src/e_infra/processors/doc.py"
+path = "src/e_infra/processors/file.py"
 reach = "file"
 reason = "a module the renewal moves or splits (TODO_renewal 4-7); its tests follow it in the same move."
 approved = "Damien, 2026-12-02"
@@ -916,7 +912,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "natures.engine-surname"
-path = "src/e_infra/processors/doc.py"
+path = "src/e_infra/processors/file.py"
 reach = "file"
 reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
 approved = "Damien, 2026-12-02"
@@ -924,7 +920,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "natures.processor-single"
-path = "src/e_infra/processors/doc.py"
+path = "src/e_infra/processors/file.py"
 reach = "file"
 reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
 approved = "Damien, 2026-12-02"
@@ -1124,7 +1120,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "natures.driver-category"
-path = "src/e_infra/providers/drivers/documents"
+path = "src/e_infra/providers/drivers/file"
 reach = "file"
 reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
 approved = "Damien, 2026-12-02"
@@ -1132,7 +1128,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "natures.driver-single"
-path = "src/e_infra/providers/drivers/documents/docling.py"
+path = "src/e_infra/providers/drivers/file/docling.py"
 reach = "file"
 reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
 approved = "Damien, 2026-12-02"
@@ -1140,7 +1136,7 @@ expires = "2027-03-31"
 
 [[tool.law.exception]]
 rule = "natures.provider-surname"
-path = "src/e_infra/providers/drivers/documents/docling.py"
+path = "src/e_infra/providers/drivers/file/docling.py"
 reach = "file"
 reason = "common's providers, engines and processors predate the one-entity-per-module, category-folder and surname laws: the renewal (TODO_renewal 6-7) re-lays them."
 approved = "Damien, 2026-12-02"
@@ -1320,7 +1316,7 @@ ignore = ["E501", "ISC001", "PLR0913"]
 "tests/unit/e_infra/infra/config/conftest.py" = ["TID251"]
 "tests/unit/e_infra/ops/conftest.py" = ["TID251"]
 "tests/unit/e_infra/engines/test_llm_real.py" = ["TID251"]
-"tests/unit/e_infra/processors/test_doc_real.py" = ["TID251"]
+"tests/unit/e_infra/processors/test_file_real.py" = ["TID251"]
 "tests/unit/e_infra/providers/drivers/embed/test_google.py" = ["TID251"]
 "tests/unit/e_infra/providers/drivers/llm/test_google.py" = ["TID251"]
 "scripts/**" = ["T20", "S603", "S607", "PTH"]

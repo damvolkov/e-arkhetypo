@@ -1,4 +1,4 @@
-"""ports/documents: document conversion — a URL, raw bytes or a local file in, its structured forms out."""
+"""ports/file: document conversion — a URL, raw bytes or a local file in, its structured forms out."""
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 type Document = Mapping[str, object]  # law: ignore[symbolon.no-object]
 
 
-class DocumentConversion(msgspec.Struct, frozen=True, kw_only=True):
+class FileConversion(msgspec.Struct, frozen=True, kw_only=True):
     """One document converted: the forms asked for (absent ones None), the outcome, and what it cost.
 
     `document` is the lossless DoclingDocument as JSON — every text, table, picture and its provenance;
@@ -36,12 +36,12 @@ class DocumentConversion(msgspec.Struct, frozen=True, kw_only=True):
 
 
 @runtime_checkable
-class DocumentPort(Provider, Protocol):
+class DeepFilePort(Provider, Protocol):
     """Document conversion, in the library or on a server alike.
 
     `options` overrides the configured conversion per call, in the converter's own option names."""
 
     async def convert(
         self, source: str | bytes | Path, *, filename: str | None = None, options: Mapping[str, JSON] | None = None
-    ) -> DocumentConversion:
+    ) -> FileConversion:
         """The document read from a path, bytes or text source, as the conversion the reader produces."""

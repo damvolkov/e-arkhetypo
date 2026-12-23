@@ -661,7 +661,7 @@
         code: "from typing import Protocol\n\n\nclass DatabasePort(Protocol): ...\n"
       - path: src/pkg/ports/processors.py
         code: "from typing import Protocol\n\n\nclass ProcessorPort(Protocol): ...\n\n\nclass GraphProcessorPort(ProcessorPort, Protocol): ...\n"
-      - path: src/pkg/ports/providers/document.py
+      - path: src/pkg/ports/providers/file.py
         code: "from typing import Protocol\n\n\nclass IpidPort(Protocol): ...\n\n\nclass DocPort(Protocol): ...\n"
       - path: src/pkg/ports/database.py
         code: "from typing import Protocol\n\n\nclass DatabasePort(Protocol): ...\n\n\nclass Row:\n    id: int\n"

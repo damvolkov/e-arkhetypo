@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING, ClassVar, Final, Self
 from liteparse import LiteParse
 from liteparse import ParseError as LiteparseError
 
-from e_infra.infra.config.processors import DocSignal
 from e_infra.infra.errors import ParseError, ProviderError
 from e_infra.infra.logger import logger
+from e_infra.models.shared.file import FileSignal
 from e_infra.ports.pages import FastPage, PageBlock
 from e_infra.ports.provider import Isolation, Locality, Opened, ProviderSpec, Workload
 
@@ -67,24 +67,24 @@ class LiteparseAdapter:
         )
 
     @staticmethod
-    def _parse_signals(page: ParsedPage) -> tuple[DocSignal, ...]:
-        """What liteparse's fast pass saw on the page that a deep reader reads better, in DocSignal order."""
+    def _parse_signals(page: ParsedPage) -> tuple[FileSignal, ...]:
+        """What liteparse's fast pass saw on the page that a deep reader reads better, in FileSignal order."""
         stats = page.complexity
         layout = stats.layout if stats is not None else None
         reasons = set(stats.reasons) if stats is not None else set()
         shapes = set(layout.reasons) if layout is not None else set()
         seen = {
-            DocSignal.TABLE: any(block.kind == TABLE for block in page.blocks or ())
+            FileSignal.TABLE: any(block.kind == TABLE for block in page.blocks or ())
             or "table-likely" in shapes
             or bool(layout is not None and layout.text_table_run_count),
-            DocSignal.GRAPHICS: "dense-graphics" in shapes or bool(layout is not None and layout.figure_count),
+            FileSignal.GRAPHICS: "dense-graphics" in shapes or bool(layout is not None and layout.figure_count),
             ### `no-text` alone is a blank page; only with an image under it is it a scan.
-            DocSignal.SCANNED: bool(reasons & SCANNED)
+            FileSignal.SCANNED: bool(reasons & SCANNED)
             or ("no-text" in reasons and bool(stats.full_page_image or stats.has_substantial_images)),
-            DocSignal.IMAGES: "embedded-images" in reasons,
-            DocSignal.COLUMNS: "multi-column" in shapes,
+            FileSignal.IMAGES: "embedded-images" in reasons,
+            FileSignal.COLUMNS: "multi-column" in shapes,
         }
-        return tuple(signal for signal in DocSignal if seen[signal])
+        return tuple(signal for signal in FileSignal if seen[signal])
 
     @staticmethod
     def _parse_blocks(page: ParsedPage) -> tuple[PageBlock, ...]:

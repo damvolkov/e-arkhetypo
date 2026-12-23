@@ -73,17 +73,17 @@ CoreError
 │  │  └─ ModelError ─ TruncatedError
 │  ├─ AdapterError           a library inside the process failed
 │  │  └─ ParseError
-│  └─ CacheError · DocumentError      both DriverError and AdapterError
+│  └─ CacheError · FileError          both DriverError and AdapterError
 ├─ EngineError
 │  ├─ DispatchError ─ ScheduleError (ValueError) · UnknownWorkError (LookupError)
 │  ├─ AuthError ─ UnknownTokenError · AuthClosedError · AuthNameError · RefusedError ─ AnonymousError · ForbiddenError
 │  └─ MCPError ─ MCPRegistryError (ValueError)
 ├─ ProcessorError ─ MDError (RuntimeError) ─ UnsupportedFormatError · InputTooLargeError · ZipBombError
-└─ OpsError ─ ComposeError · RegistryError · FileError · LogoError · CryptoError ─ TokenError
+└─ OpsError ─ ComposeError · RegistryError · ModuleError · LogoError · CryptoError ─ TokenError
 ```
 
 A capability met on both natures raises an error that is honestly both. The cache is theine in memory and Postgres over
-the wire; documents are docling-serve over HTTP and docling in process: `CacheError` and `DocumentError` inherit
+the wire; files are read by docling-serve over HTTP and docling in process: `CacheError` and `FileError` inherit
 `DriverError` and `AdapterError` at once, so `except DriverError` and `except AdapterError` each catch the failure of the
 nature they guard. `tach` holds `infra.errors` as the floor module of the package (it imports nothing; `ops` raises
 from it).
@@ -117,10 +117,10 @@ held by `common-check`) has no room for — live in `<package>/settings/` of any
 | `infra/config/engines/dispatch.py` | `st.engines.dispatch` | the dispatch engine — which durable queue backs the background, and its write pace. |
 | `infra/config/mcp.py` | `st.mcp` | the MCP door — where the endpoint answers and which Host and Origin the transport accepts (MCP_*). |
 | `infra/config/ping.py` | `st.ping` | how long one provider's health check may take — PING_TIMEOUT. |
-| `infra/config/processors/doc.py` | `st.processors.doc` | the document processor — which engine reads which page, and how hard to push (DOC_*). |
+| `infra/config/processors/doc.py` | `st.processors.doc` | the file processor — which engine reads which page, and how hard to push (FILE_*). |
 | `infra/config/providers/adapters/cache/theine.py` | `st.providers.adapters.cache.theine` | the in-memory cache — how many entries it keeps, for how long (CACHE_*). |
 | `infra/config/providers/adapters/markdown/anytomd.py` | `st.providers.adapters.markdown.anytomd` | the anytomd converter — its PDF reader and the vision model (MD_*). |
-| `infra/config/providers/adapters/pages/liteparse.py` | `st.providers.adapters.pages.liteparse` | liteparse's own Tesseract and page workers (DOC_*). |
+| `infra/config/providers/adapters/pages/liteparse.py` | `st.providers.adapters.pages.liteparse` | liteparse's own Tesseract and page workers (FILE_*). |
 | `infra/config/providers/drivers/cache/postgres.py` | `st.providers.drivers.cache.postgres` | the durable cache in Postgres — how long a value lives. |
 | `infra/config/providers/drivers/database/asyncpg.py` | `st.providers.drivers.database.asyncpg` | the asyncpg pool — ASYNCPG_DSN, pool bounds and command limit. |
 | `infra/config/providers/drivers/database/psqlpy.py` | `st.providers.drivers.database.psqlpy` | the psqlpy pool — POSTGRES_DSN, pool size and statement limit. |
@@ -144,8 +144,9 @@ held by `common-check`) has no room for — live in `<package>/settings/` of any
 |---|---|
 | [`e_infra.ops.compose`](reference/e_infra/ops/compose.md) | discover a stack tree and merge chosen fragments into one parameterized document. |
 | [`e_infra.ops.crypto`](reference/e_infra/ops/crypto.md) | everything that needs a key or entropy — keyed ids, bearer tokens, password hashing, JWS/JWE, AEAD. |
-| [`e_infra.ops.file`](reference/e_infra/ops/file.md) | agnostic discovery over an installed package — modules, classes, functions. |
+| [`e_infra.ops.file`](reference/e_infra/ops/file.md) | deterministic file format detection, and the identity of bytes in hand. |
 | [`e_infra.ops.hash`](reference/e_infra/ops/hash.md) | hashing without a key — every id a project mints is a hash of what it names. |
+| [`e_infra.ops.module`](reference/e_infra/ops/module.md) | agnostic discovery over an installed package — modules, classes, functions. |
 | [`e_infra.ops.image`](reference/e_infra/ops/image.md) | deterministic square-font logos — banner by default, house colors, one rect per stroke. |
 | [`e_infra.ops.registry`](reference/e_infra/ops/registry.md) | static code registry — parse a scope with `ast`, register every symbol by its path, import nothing. |
 | [`e_infra.ops.snap`](reference/e_infra/ops/snap.md) | GallerySnap — the snapshot gallery for any set of Textual architectures. |
@@ -163,7 +164,7 @@ A port is the shape of the plug; it is never instantiated. Every provider port e
 | [`e_infra.ports.blob`](reference/e_infra/ports/blob.md) | an object store — bytes by key, every write a new generation, a conditional write the one lock. |
 | [`e_infra.ports.cache`](reference/e_infra/ports/cache.md) | values of one type kept by key — a cache may forget, so a miss is never an error. |
 | [`e_infra.ports.database`](reference/e_infra/ports/database.md) | a SQL database — statements with positional `$n` parameters, rows as dicts, a transaction scope. |
-| [`e_infra.ports.documents`](reference/e_infra/ports/documents.md) | document conversion — a URL, raw bytes or a local file in, its structured forms out. |
+| [`e_infra.ports.file`](reference/e_infra/ports/file.md) | document conversion — a URL, raw bytes or a local file in, its structured forms out. |
 | [`e_infra.ports.embed`](reference/e_infra/ports/embed.md) | text to vectors, one per text, in order — and the token count of the model that embeds them. |
 | [`e_infra.ports.extract`](reference/e_infra/ports/extract.md) | a web page's main content as Markdown — what an article says, without what the site wraps it in. |
 | [`e_infra.ports.http`](reference/e_infra/ports/http.md) | outbound HTTP — GET and POST of JSON, raw bytes, each bounded and optionally decoded to a shape. |
@@ -240,7 +241,7 @@ another provider only through its port, received by constructor (docling, TEI an
 | [`e_infra.providers.drivers.cache.postgres`](reference/e_infra/providers/drivers/cache/postgres.md) | a durable cache in a Postgres database — it rides a `DatabasePort`, whichever driver. |
 | [`e_infra.providers.drivers.database.asyncpg`](reference/e_infra/providers/drivers/database/asyncpg.md) | the SQL edge over asyncpg, and the pool PgQueuer rides. |
 | [`e_infra.providers.drivers.database.psqlpy`](reference/e_infra/providers/drivers/database/psqlpy.md) | the SQL edge over psqlpy — a Rust (tokio-postgres) pool, pgvector bound natively. |
-| [`e_infra.providers.drivers.documents.docling`](reference/e_infra/providers/drivers/documents/docling.md) | document conversion on docling-serve — any source in, the DoclingDocument out. |
+| [`e_infra.providers.drivers.file.docling`](reference/e_infra/providers/drivers/file/docling.md) | document conversion on docling-serve — any source in, the DoclingDocument out. |
 | [`e_infra.providers.drivers.embed.google`](reference/e_infra/providers/drivers/embed/google.md) | gemini-embedding-001 behind `EmbedPort` — the Gemini API or Vertex, one client. |
 | [`e_infra.providers.drivers.embed.tei`](reference/e_infra/providers/drivers/embed/tei.md) | embeddings on text-embeddings-inference — `POST /embed`, behind `EmbedPort`. |
 | [`e_infra.providers.drivers.http.wreq`](reference/e_infra/providers/drivers/http/wreq.md) | the outbound client on wreq (Rust wreq bindings, browser-fidelity TLS). |
@@ -295,8 +296,16 @@ concrete provider or an engine. Whatever library reads a page or detects a forma
 
 | Module | Purpose |
 |---|---|
-| [`e_infra.processors.doc`](reference/e_infra/processors/doc.md) | the DocProcessor — any document read by the engine that reads it best, among those present. |
-| [`e_infra.processors.models`](reference/e_infra/processors/models.md) | what the processors hand out — a document read, typed. |
+| [`e_infra.processors.file`](reference/e_infra/processors/file.md) | the FileProcessor — any document read by the engine that reads it best, among those present. |
+
+### models — what a layer hands another, values only
+
+Frozen dataclasses with no behaviour beyond reading themselves: a type that more than one layer speaks lives in
+`models/shared/`, and imports nothing of the package.
+
+| Module | Purpose |
+|---|---|
+| [`e_infra.models.shared.file`](reference/e_infra/models/shared/file.md) | a file's identity (`File`, where its bytes are) and what reading it returns (`ParsedFile`), with the reading policies. |
 
 ### Logging
 
@@ -328,18 +337,19 @@ and processors over the ports.
 
 | Module in... | May import | Never imports |
 |---|---|---|
-| `infra` | stdlib, `ops` | ports, providers, engines, processors |
+| `infra` | stdlib, `models`, `ops` | ports, providers, engines, processors |
 | `infra.auth`, `infra.mcp` (opt-in) | stdlib, `infra`, `infra.errors`, litestar; `infra.mcp` also `infra.auth` | ports, providers, engines, processors — and nothing in `infra` proper imports them |
 | `infra.errors` | stdlib | everything else — it is the floor |
-| `ops` | stdlib, `infra.errors` | the rest of `infra`, ports, providers, engines, processors |
-| `ports` | stdlib, `infra` | providers, engines, processors |
-| `providers/drivers`, `providers/adapters` | `ports`, `infra`, `ops`, its library | engines, processors, other providers |
-| `engines` | `ports`, `infra`, `ops` | providers, processors, other engines |
-| `processors` | `ports`, `infra`, `ops` | providers, engines |
+| `ops` | stdlib, `models`, `infra.errors` | the rest of `infra`, ports, providers, engines, processors |
+| `ports` | stdlib, `models`, `infra` | providers, engines, processors |
+| `providers/drivers`, `providers/adapters` | `ports`, `models`, `infra`, `ops`, its library | engines, processors, other providers |
+| `engines` | `ports`, `models`, `infra`, `ops` | providers, processors, other engines |
+| `processors` | `ports`, `models`, `infra`, `ops` |
+| `models` | stdlib | everything else — values only | providers, engines |
 
 `tach.toml` spells the table edge by edge (`uv run tach check`): `engines`, `processors`, `providers.drivers` and
-`providers.adapters` each declare `ports`, `infra` and `ops` and no one of the others, `ports` declares `infra`, `infra`
-declares `ops`, `ops` declares the error tree; an import that is not an edge is reported with its file and line.
+`providers.adapters` each declare `ports`, `models`, `infra` and `ops` and no one of the others, `ports` declares `models` and `infra`, `infra`
+declares `models` and `ops`, `ops` declares `models` and the error tree; an import that is not an edge is reported with its file and line.
 `tests/unit/test_taxonomy.py` reads the table again from the imports and holds what one tach module cannot: a driver never
 imports another provider. The same test checks that every driver and adapter declares its `ProviderSpec` and the
 lifecycle, that the folder agrees with `Locality` (`EMBEDDED` is an adapter, the rest are drivers), that a provider sits at
@@ -362,9 +372,9 @@ e-taxis itself materializes the whole tree (the stack machinery — `ops/compose
 | `ports/store.py`, `providers/drivers/store/redis.py`, `providers/drivers/store/sqlite.py` | api, cli, graph, tui |
 | `ports/queue.py`, `providers/drivers/queue/awa.py`, `providers/drivers/queue/pgqueuer.py` (over `database/asyncpg.py`), `engines/dispatch.py` | none by default — the background's durable queues are opt-in: a service that runs one drops the exclusion, and the composition root names which class fills `QueuePort` |
 | `ports/telemetry.py`, `providers/drivers/telemetry/otel.py` | none by default — tracing is opt-in |
-| `ports/documents.py`, `providers/drivers/documents/docling.py` | api, cli, graph, tui (with `processors/doc`) |
-| `ports/pages.py`, `providers/adapters/pages/liteparse.py` | api, cli, graph, tui (with `processors/doc`) |
-| `ports/markdown.py`, `providers/adapters/markdown/anytomd.py` | api, cli, graph, tui (with `processors/doc`) |
+| `ports/file.py`, `providers/drivers/file/docling.py` | api, cli, graph, tui (with `processors/file`) |
+| `ports/pages.py`, `providers/adapters/pages/liteparse.py` | api, cli, graph, tui (with `processors/file`) |
+| `ports/markdown.py`, `providers/adapters/markdown/anytomd.py` | api, cli, graph, tui (with `processors/file`) |
 | `ports/cache.py`, `providers/adapters/cache/theine.py`, `engines/cache.py` | none by default — the cache is opt-in; its durable layer is `PostgresCacheDriver` in `providers/drivers/cache/postgres.py`, over any `DatabasePort` |
 | `ports/embed.py`, `ports/rerank.py`, `providers/drivers/embed/tei.py`, `providers/drivers/rerank/tei.py` | none by default — model edges are opt-in |
 | `ports/llm.py`, `providers/drivers/llm/openai.py` | none by default — model edges are opt-in |
@@ -390,18 +400,19 @@ a key or entropy (it protects things).
 | `algorithm` | algorithms no domain owns: MinHash/LSH, statistics, numeric normalization | anything with a key or a secret — that is `crypto` |
 | `compose` | stack documents discovered and merged under the compose-go rules | deployment; running services |
 | `crypto` | everything that needs a key or entropy: keyed ids, bearer tokens, password hashing, JWS/JWE, signatures, AES-256-GCM | hashing without a key — that is `hash` |
-| `file` | what a file is: detection, import-based discovery over an installed package | static code reading — that is `registry`; structured content — that is `parser` |
+| `file` | what a file is: format detection and the identity of bytes in hand | static code reading — that is `registry`; structured content — that is `parser` |
 | `hash` | hashing without a key or a secret: content addresses, every id a project mints | anything that needs a key or entropy — that is `crypto` |
 | `image` | images drawn by rule: the house wordmarks and logos, deterministic SVG | raster or photo editing; terminal widgets — that is `tui` |
 | `lexical` | text read and rewritten by rule: name keys, secret redaction, language identification | typed value extraction — that is `pattern` |
+| `module` | import-based discovery over an installed package: modules, classes, functions | static code reading — that is `registry`; what a file is — that is `file` |
 | `parser` | structured formats read into values: Markdown events, records across versions, the bearer header | rewriting text — that is `lexical` |
 | `pattern` | typed tokens in text, validated and normalized: dates, amounts, identifiers, URLs | the meaning of words — that is `lexical` |
-| `registry` | static code registry: symbols by path through `ast`, importing nothing | import-based runtime discovery — that is `file` |
+| `registry` | static code registry: symbols by path through `ast`, importing nothing | import-based runtime discovery — that is `module` |
 | `snap` | snapshot galleries: the visual drift gate over sets of widgets | unit assertions |
 | `tui` | agnostic terminal widgets: the masthead and its kin | application screens; domain widgets |
 | `wrappers` | measuring wrappers: scope a block, read what it cost (latency) | retry or timeout policy; domain logic |
 
-Thirteen categories are claimed of the twenty allowed; a new one is a recorded decision while the limit holds.
+Fourteen categories are claimed of the twenty allowed; a new one is a recorded decision while the limit holds.
 
 ## Usage
 

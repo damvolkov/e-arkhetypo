@@ -1,4 +1,4 @@
-"""tests/unit/e_infra/processors/doc: the reader — engines by presence and format, routing, spans, merge, fallback.
+"""tests/unit/e_infra/processors/file: the reader — engines by presence and format, routing, spans, merge, fallback.
 
 The fixture is real: four pages cut from Apple's 10-K FY2025 (Item 1 text, the workforce page, the
 statement of operations, and that statement again as a scan) read by the real liteparse, and a fake
@@ -20,11 +20,11 @@ import pytest
 from e_infra.infra.config.processors import DocMode, DocSignal
 from e_infra.infra.config.providers import DoclingTables
 from e_infra.infra.errors import DocumentError, InputTooLargeError, UnsupportedFormatError
-from e_infra.ports.documents import DocumentConversion
+from e_infra.ports.file import FileConversion
 from e_infra.ports.markdown import MDConversion
 from e_infra.ports.pages import FastPage, PageBlock
 from e_infra.ports.provider import Isolation, Locality, ProviderSpec, Workload
-from e_infra.processors.doc import BREAK, EVERY, Body, DocProcessor, Node, Ref, Span
+from e_infra.processors.file import BREAK, EVERY, Body, FileProcessor, Node, Ref, Span
 from e_infra.processors.models import Backend, Document, Element, Section
 from e_infra.providers.adapters.markdown.anytomd import AnytomdAdapter
 from unit.e_infra.conftest import anytomd_args, doc_args
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 RESOURCES = Path(__file__).resolve().parents[3] / "resources"
 FILING = RESOURCES / "documents" / "filing.pdf"
 GOLDEN = msgspec.json.decode(
-    gzip.decompress((RESOURCES / "conversions" / "filing.json.gz").read_bytes()), type=DocumentConversion
+    gzip.decompress((RESOURCES / "conversions" / "filing.json.gz").read_bytes()), type=FileConversion
 )
 BODY = msgspec.convert(GOLDEN.document, Body, strict=False)
 TEXT, WORKFORCE, STATEMENT, SCAN = 1, 2, 3, 4
@@ -63,7 +63,7 @@ class FakePort:
     async def health(self) -> bool:
         return True
 
-    async def convert(self, source: Any, *, filename: str | None = None, options: Any = None) -> DocumentConversion:
+    async def convert(self, source: Any, *, filename: str | None = None, options: Any = None) -> FileConversion:
         self.calls.append({"filename": filename, "options": dict(options or {}), "size": len(source)})
         self.flight += 1
         self.peak = max(self.peak, self.flight)
@@ -125,14 +125,14 @@ def zipped(files: dict[str, bytes]) -> bytes:
 DOCX = zipped({"word/document.xml": b"<w/>"})
 
 
-def processor(port: FakePort | None = None, *, markdown: FakeMarkdown | None = None, **conf: Any) -> DocProcessor:
+def processor(port: FakePort | None = None, *, markdown: FakeMarkdown | None = None, **conf: Any) -> FileProcessor:
     """The reader with docling present (a fake one unless given)."""
-    return DocProcessor(markdown or FakeMarkdown(), opened(), port or FakePort(), **doc_args(**conf))
+    return FileProcessor(markdown or FakeMarkdown(), opened(), port or FakePort(), **doc_args(**conf))
 
 
-def without_docling(markdown: FakeMarkdown | None = None, **conf: Any) -> DocProcessor:
+def without_docling(markdown: FakeMarkdown | None = None, **conf: Any) -> FileProcessor:
     """The reader as the lifespan builds it when DOCLING_URL is unset or docling is down: no deep port."""
-    return DocProcessor(markdown or FakeMarkdown(), opened(), None, **doc_args(**conf))
+    return FileProcessor(markdown or FakeMarkdown(), opened(), None, **doc_args(**conf))
 
 
 ##### SIGNALS AND ROUTING #####
@@ -267,7 +267,7 @@ async def test_deep_requests_stay_within_the_concurrency_bound() -> None:
 
 async def test_a_span_with_unsplittable_markdown_keeps_liteparse_markdown() -> None:
     class Whole(FakePort):
-        async def convert(self, source: Any, *, filename: str | None = None, options: Any = None) -> DocumentConversion:
+        async def convert(self, source: Any, *, filename: str | None = None, options: Any = None) -> FileConversion:
             return msgspec.structs.replace(
                 await super().convert(source, filename=filename, options=options), markdown="one blob"
             )
@@ -289,12 +289,12 @@ async def test_sections_span_engines() -> None:
 
 
 async def test_header_rows_fold_into_unique_padded_columns() -> None:
-    frame = DocProcessor._process_frame(
+    frame = FileProcessor._process_frame(
         [["Item", "2025", "2025"], ["", "Q1", "Q1"]], [["Sales", "10"], ["Cost", "4", "5"]]
     )
     assert frame.columns == ["Item", "2025 Q1", "2025 Q1_1"]
     assert frame.rows() == [("Sales", "10", ""), ("Cost", "4", "5")]
-    assert DocProcessor._process_frame([], []).shape == (0, 0)
+    assert FileProcessor._process_frame([], []).shape == (0, 0)
 
 
 async def test_docling_pictures_decode_and_rank_classes() -> None:
@@ -316,10 +316,10 @@ async def test_docling_pictures_decode_and_rank_classes() -> None:
             {"kind": "description"},
         ],
     }
-    picture = DocProcessor._process_picture({}, {**node, "self_ref": "#/pictures/0"}, "docling:", 2)
+    picture = FileProcessor._process_picture({}, {**node, "self_ref": "#/pictures/0"}, "docling:", 2)
     assert (picture.ref, picture.page, picture.mimetype, picture.data) == ("docling:#/pictures/0", 2, "image/png", png)
     assert (picture.width, picture.height, picture.classes) == (3, 2, ("chart", "logo"))
-    empty = DocProcessor._process_picture({}, {"self_ref": "#/pictures/1"}, "", 1)
+    empty = FileProcessor._process_picture({}, {"self_ref": "#/pictures/1"}, "", 1)
     assert (empty.mimetype, empty.data, empty.width, empty.height, empty.classes) == ("", b"", 0, 0, ())
 
 
@@ -329,7 +329,7 @@ async def test_docling_pictures_decode_and_rank_classes() -> None:
     ids=["unplaced", "in-span", "off-span", "whole"],
 )
 async def test_a_node_is_placed_on_its_page_in_the_span_or_on_none(node: Node, span: Span | None, page: int) -> None:
-    assert DocProcessor._process_place(node, span) == page
+    assert FileProcessor._process_place(node, span) == page
 
 
 ##### LABELS — nothing a reader saw is dropped #####
@@ -342,7 +342,7 @@ async def test_a_fast_page_keeps_every_block_its_shared_kinds_named_as_docling_n
         PageBlock(kind="table", header=("h",), rows=(("v",),)),
     )
     page = FastPage(number=3, markdown="", blocks=blocks, signals=())
-    _, (rows, tables, _, _) = DocProcessor._process_fast(page)
+    _, (rows, tables, _, _) = FileProcessor._process_fast(page)
     assert [(row["label"], row["group"], row["hyperlink"]) for row in rows] == [
         ("section_header", "", ""),
         ("text", "", ""),
@@ -360,7 +360,7 @@ async def test_a_fast_page_keeps_every_block_its_shared_kinds_named_as_docling_n
 async def test_a_deep_node_names_the_group_it_sits_in(parent: Ref | None, group: str) -> None:
     document: Body = {"groups": [{"label": "list"}, {"label": "slide"}]}
     node: Node = {"parent": parent, "self_ref": "#/texts/0", "label": "text"}
-    assert DocProcessor._process_item(document, node, "", 1)["group"] == group
+    assert FileProcessor._process_item(document, node, "", 1)["group"] == group
 
 
 ##### ENGINES — docling when present; liteparse and anytomd always #####

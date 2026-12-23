@@ -432,7 +432,7 @@ def anytomd_args(**over: Any) -> dict[str, Any]:
 
 
 def doc_args(**over: Any) -> dict[str, Any]:
-    """The keyword arguments of a `DocProcessor`, the measured defaults, the overrides on top."""
+    """The keyword arguments of a `FileProcessor`, the measured defaults, the overrides on top."""
     return {
         "concurrency": 2,
         "span": 64,

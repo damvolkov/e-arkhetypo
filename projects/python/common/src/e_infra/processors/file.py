@@ -1,4 +1,4 @@
-"""processors/doc: the DocProcessor — any document read by the engine that reads it best, among those present.
+"""processors/file: the FileProcessor — any document read by the engine that reads it best, among those present.
 
 Hybrid by measurement (10-K and paper corpus, 2026-10-13). liteparse (Rust, in-process) reads a whole
 filing in under a second and matches docling on running text — 98.7% of docling's words — but not on
@@ -47,7 +47,7 @@ import polars as pl
 from e_infra.infra.config.processors import DocMode, DocSignal
 from e_infra.infra.errors import InputTooLargeError, ProviderError, UnsupportedFormatError
 from e_infra.infra.logger import logger
-from e_infra.ports.documents import DocumentConversion
+from e_infra.ports.file import FileConversion
 from e_infra.processors.models import (
     Backend,
     Document,
@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 
     from e_infra.infra.config.providers import DoclingTables
     from e_infra.infra.payload import JSON
-    from e_infra.ports.documents import DocumentPort
+    from e_infra.ports.file import FilePort
     from e_infra.ports.markdown import MarkdownPort
     from e_infra.ports.pages import FastPage, PagesPort
 
@@ -215,7 +215,7 @@ class Reading(NamedTuple):
     formulas: Sequence[Formula]
 
 
-class DocProcessor:
+class FileProcessor:
     """Reads documents: a PDF page by page — liteparse everywhere, docling where present and the page's signals ask for
     it —, any other format whole — docling when present and it reads the format, anytomd otherwise or in its place."""
 
@@ -236,7 +236,7 @@ class DocProcessor:
         self,
         markdown: MarkdownPort,
         pages: PagesPort,
-        port: DocumentPort | None = None,
+        port: FilePort | None = None,
         *,
         concurrency: int,
         span: int,
@@ -318,12 +318,12 @@ class DocProcessor:
 
     async def _process_convert(
         self, raw: bytes, name: str, spans: Sequence[Span], signals: Signals, elements: frozenset[Element]
-    ) -> dict[Span, DocumentConversion | str]:
+    ) -> dict[Span, FileConversion | str]:
         """Every span through docling, DOC_CONCURRENCY at a time; a span that fails yields its reason, never raises."""
         gate = anyio.Semaphore(self._concurrency)
-        outcomes: dict[Span, DocumentConversion | str] = {}
+        outcomes: dict[Span, FileConversion | str] = {}
 
-        async def convert(span: Span, port: DocumentPort) -> None:
+        async def convert(span: Span, port: FilePort) -> None:
             async with gate:
                 try:
                     options = self._process_options(span, signals, elements)
@@ -358,13 +358,13 @@ class DocProcessor:
         return document
 
     def _process_span(
-        self, span: Span, outcome: DocumentConversion | str, fast: Mapping[int, FastPage]
+        self, span: Span, outcome: FileConversion | str, fast: Mapping[int, FastPage]
     ) -> tuple[list[Page], list[Reading]]:
         """A span's pages and objects: docling's, read once, when the span converted; liteparse's, its failure said,
         when not."""
         numbers = range(span[0], span[1] + 1)
         match outcome:
-            case DocumentConversion() as conversion:
+            case FileConversion() as conversion:
                 markdown = self._process_breaks(conversion, span)
                 pages = [
                     Page(
@@ -416,7 +416,7 @@ class DocProcessor:
         return read, Reading(rows, tables, [], [])
 
     @staticmethod
-    def _process_breaks(conversion: DocumentConversion, span: Span) -> dict[int, str]:
+    def _process_breaks(conversion: FileConversion, span: Span) -> dict[int, str]:
         """The span's markdown split back into its pages, when docling wrote one break per page — none when it wrote
         nothing — every embedded picture left as a marker."""
         text = EMBEDDED.sub(IMAGE, conversion.markdown or "")
@@ -425,7 +425,7 @@ class DocProcessor:
         return dict(zip(pages, parts, strict=True)) if len(parts) == len(pages) else {}
 
     @classmethod
-    def _process_deep(cls, conversion: DocumentConversion, prefix: str, span: Span | None) -> Reading:
+    def _process_deep(cls, conversion: FileConversion, prefix: str, span: Span | None) -> Reading:
         """A docling conversion's objects, each placed on its page in one pass — off the span or unplaced, dropped —,
         their refs under `prefix`."""
         document = msgspec.convert(conversion.document, Body, strict=False)

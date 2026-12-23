@@ -12,7 +12,7 @@ import zlib
 import pytest
 from pydantic import SecretStr as Secret
 
-from e_infra.processors.doc import DocProcessor
+from e_infra.processors.file import FileProcessor
 from e_infra.processors.models import Backend
 from e_infra.providers.adapters.markdown.anytomd import AnytomdAdapter
 from unit.e_infra.conftest import anytomd_args, doc_args
@@ -48,7 +48,7 @@ def png(rgb: tuple[int, int, int]) -> bytes:
 )
 async def test_real_engines_read_each_format(data: bytes, name: str, backend: Backend, snippet: str) -> None:
     async with AnytomdAdapter(**anytomd_args()) as anytomd:
-        document = await DocProcessor(anytomd, opened(), None, **doc_args()).process(data, name=name)
+        document = await FileProcessor(anytomd, opened(), None, **doc_args()).process(data, name=name)
     assert {page.backend for page in document.pages} == {backend}
     assert snippet in document.markdown
 
@@ -58,7 +58,7 @@ async def test_real_vision_describes_an_image_inline() -> None:
     assert KEY is not None, "no vision key: set MD_VISION_TEST_KEY"
     vision = anytomd_args(vision_api_key=Secret(KEY))
     async with AnytomdAdapter(**vision) as anytomd:
-        document = await DocProcessor(anytomd, opened(), None, **doc_args()).process(
+        document = await FileProcessor(anytomd, opened(), None, **doc_args()).process(
             png((30, 140, 60)), name="square.png"
         )
     alt = document.markdown.split("![", 1)[1].split("](", 1)[0]

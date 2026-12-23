@@ -1005,7 +1005,7 @@
           src/pkg/state/logic.py: "class LogicState:\n    memory: MemoryState\n"
           src/pkg/logic/memory/archive/find.py: "class FindRunner: ...\n"
       - files:
-          src/pkg/state/processors.py: "from findrlib.processors.document import DocumentProcessor\n\n\nclass ProcessorsState:\n    doc: DocumentProcessor\n    scan: ScanProcessor\n"
+          src/pkg/state/processors.py: "from findrlib.processors.file import FileProcessor\n\n\nclass ProcessorsState:\n    doc: FileProcessor\n    scan: ScanProcessor\n"
           src/pkg/processors/scan.py: "class ScanProcessor: ...\n"
       - files:
           src/pkg/state/engines.py: "class EnginesState:\n    cache: CacheEngine\n\n\nclass CacheState:\n    ghost: int\n"

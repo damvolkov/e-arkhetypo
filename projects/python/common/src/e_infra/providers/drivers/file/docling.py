@@ -1,4 +1,4 @@
-"""providers/drivers/documents/docling: document conversion on docling-serve — any source in, the DoclingDocument out.
+"""providers/drivers/file/docling: document conversion on docling-serve — any source in, the DoclingDocument out.
 
 The service, not the library: docling's models (layout, TableFormer, OCR) live in their own container
 and process, so the app carries no torch. Conversions run as server tasks — submit, long-poll the
@@ -27,7 +27,7 @@ import msgspec
 from e_infra.infra.config.providers import DoclingImages, DoclingPipeline
 from e_infra.infra.errors import DocumentError, HTTPError, HTTPTimeoutError, ProviderError
 from e_infra.infra.logger import logger
-from e_infra.ports.documents import Document, DocumentConversion
+from e_infra.ports.file import Document, FileConversion
 from e_infra.ports.provider import Isolation, Locality, ProviderSpec, Workload
 
 if TYPE_CHECKING:
@@ -95,7 +95,7 @@ class DoclingOptions(TypedDict):
 
 ##### DRIVER #####
 class DoclingDriver:
-    """docling-serve behind `DocumentPort`: conversions as server tasks, options from DoclingSettings."""
+    """docling-serve behind `FilePort`: conversions as server tasks, options from DoclingSettings."""
 
     spec: ClassVar[ProviderSpec] = ProviderSpec(
         "docling-serve", Locality.REMOTE, Workload.IO_BOUND, Isolation.LOOP, fork_safe=True
@@ -182,10 +182,10 @@ class DoclingDriver:
                     await anyio.sleep(min(interval, self._common_remaining(deadline)))
 
     @staticmethod
-    def _convert_result(body: Mapping[str, JSON]) -> DocumentConversion:
+    def _convert_result(body: Mapping[str, JSON]) -> FileConversion:
         result = msgspec.convert(body, DoclingResult, strict=False)
         document = result.document or DoclingContent()
-        return DocumentConversion(
+        return FileConversion(
             filename=document.filename,
             status=result.status,
             markdown=document.md_content,
@@ -247,7 +247,7 @@ class DoclingDriver:
 
     async def convert(
         self, source: str | bytes | Path, *, filename: str | None = None, options: Mapping[str, JSON] | None = None
-    ) -> DocumentConversion:
+    ) -> FileConversion:
         """Convert one document as a server task, within DOCLING_DEADLINE: submit, wait, fetch."""
         request = {
             "sources": [await self._convert_source(source, filename)],

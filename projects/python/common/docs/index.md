@@ -163,7 +163,7 @@ A port is the shape of the plug; it is never instantiated. Every provider port e
 | [`e_infra.ports.blob`](reference/e_infra/ports/blob.md) | an object store — bytes by key, every write a new generation, a conditional write the one lock. |
 | [`e_infra.ports.cache`](reference/e_infra/ports/cache.md) | values of one type kept by key — a cache may forget, so a miss is never an error. |
 | [`e_infra.ports.database`](reference/e_infra/ports/database.md) | a SQL database — statements with positional `$n` parameters, rows as dicts, a transaction scope. |
-| [`e_infra.ports.documents`](reference/e_infra/ports/documents.md) | document conversion — a URL, raw bytes or a local file in, its structured forms out. |
+| [`e_infra.ports.file`](reference/e_infra/ports/file.md) | document conversion — a URL, raw bytes or a local file in, its structured forms out. |
 | [`e_infra.ports.embed`](reference/e_infra/ports/embed.md) | text to vectors, one per text, in order — and the token count of the model that embeds them. |
 | [`e_infra.ports.extract`](reference/e_infra/ports/extract.md) | a web page's main content as Markdown — what an article says, without what the site wraps it in. |
 | [`e_infra.ports.http`](reference/e_infra/ports/http.md) | outbound HTTP — GET and POST of JSON, raw bytes, each bounded and optionally decoded to a shape. |
@@ -240,7 +240,7 @@ another provider only through its port, received by constructor (docling, TEI an
 | [`e_infra.providers.drivers.cache.postgres`](reference/e_infra/providers/drivers/cache/postgres.md) | a durable cache in a Postgres database — it rides a `DatabasePort`, whichever driver. |
 | [`e_infra.providers.drivers.database.asyncpg`](reference/e_infra/providers/drivers/database/asyncpg.md) | the SQL edge over asyncpg, and the pool PgQueuer rides. |
 | [`e_infra.providers.drivers.database.psqlpy`](reference/e_infra/providers/drivers/database/psqlpy.md) | the SQL edge over psqlpy — a Rust (tokio-postgres) pool, pgvector bound natively. |
-| [`e_infra.providers.drivers.documents.docling`](reference/e_infra/providers/drivers/documents/docling.md) | document conversion on docling-serve — any source in, the DoclingDocument out. |
+| [`e_infra.providers.drivers.file.docling`](reference/e_infra/providers/drivers/file/docling.md) | document conversion on docling-serve — any source in, the DoclingDocument out. |
 | [`e_infra.providers.drivers.embed.google`](reference/e_infra/providers/drivers/embed/google.md) | gemini-embedding-001 behind `EmbedPort` — the Gemini API or Vertex, one client. |
 | [`e_infra.providers.drivers.embed.tei`](reference/e_infra/providers/drivers/embed/tei.md) | embeddings on text-embeddings-inference — `POST /embed`, behind `EmbedPort`. |
 | [`e_infra.providers.drivers.http.wreq`](reference/e_infra/providers/drivers/http/wreq.md) | the outbound client on wreq (Rust wreq bindings, browser-fidelity TLS). |
@@ -295,7 +295,7 @@ concrete provider or an engine. Whatever library reads a page or detects a forma
 
 | Module | Purpose |
 |---|---|
-| [`e_infra.processors.doc`](reference/e_infra/processors/doc.md) | the DocProcessor — any document read by the engine that reads it best, among those present. |
+| [`e_infra.processors.file`](reference/e_infra/processors/file.md) | the FileProcessor — any document read by the engine that reads it best, among those present. |
 | [`e_infra.processors.models`](reference/e_infra/processors/models.md) | what the processors hand out — a document read, typed. |
 
 ### Logging
@@ -362,9 +362,9 @@ e-taxis itself materializes the whole tree (the stack machinery — `ops/compose
 | `ports/store.py`, `providers/drivers/store/redis.py`, `providers/drivers/store/sqlite.py` | api, cli, graph, tui |
 | `ports/queue.py`, `providers/drivers/queue/awa.py`, `providers/drivers/queue/pgqueuer.py` (over `database/asyncpg.py`), `engines/dispatch.py` | none by default — the background's durable queues are opt-in: a service that runs one drops the exclusion, and the composition root names which class fills `QueuePort` |
 | `ports/telemetry.py`, `providers/drivers/telemetry/otel.py` | none by default — tracing is opt-in |
-| `ports/documents.py`, `providers/drivers/documents/docling.py` | api, cli, graph, tui (with `processors/doc`) |
-| `ports/pages.py`, `providers/adapters/pages/liteparse.py` | api, cli, graph, tui (with `processors/doc`) |
-| `ports/markdown.py`, `providers/adapters/markdown/anytomd.py` | api, cli, graph, tui (with `processors/doc`) |
+| `ports/file.py`, `providers/drivers/file/docling.py` | api, cli, graph, tui (with `processors/file`) |
+| `ports/pages.py`, `providers/adapters/pages/liteparse.py` | api, cli, graph, tui (with `processors/file`) |
+| `ports/markdown.py`, `providers/adapters/markdown/anytomd.py` | api, cli, graph, tui (with `processors/file`) |
 | `ports/cache.py`, `providers/adapters/cache/theine.py`, `engines/cache.py` | none by default — the cache is opt-in; its durable layer is `PostgresCacheDriver` in `providers/drivers/cache/postgres.py`, over any `DatabasePort` |
 | `ports/embed.py`, `ports/rerank.py`, `providers/drivers/embed/tei.py`, `providers/drivers/rerank/tei.py` | none by default — model edges are opt-in |
 | `ports/llm.py`, `providers/drivers/llm/openai.py` | none by default — model edges are opt-in |

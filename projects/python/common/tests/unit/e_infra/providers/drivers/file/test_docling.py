@@ -1,4 +1,4 @@
-"""e_infra/providers/drivers/documents/docling: the task lifecycle, every source kind, options, failure and deadline — offline."""
+"""e_infra/providers/drivers/file/docling: the task lifecycle, every source kind, options, failure and deadline — offline."""
 
 import base64
 from contextlib import AsyncExitStack
@@ -16,8 +16,8 @@ from e_infra.infra.config.providers import (
     DoclingTables,
 )
 from e_infra.infra.errors import DocumentError, HTTPError, HTTPTimeoutError, ProviderError
-from e_infra.ports.documents import DocumentConversion, DocumentPort
-from e_infra.providers.drivers.documents.docling import DoclingDriver
+from e_infra.ports.file import FileConversion, FilePort
+from e_infra.providers.drivers.file.docling import DoclingDriver
 from unit.e_infra.conftest import docling_args
 from unit.e_infra.providers.drivers.conftest import DOWN
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 
 async def test_port_shape(http: HTTPPort) -> None:
-    assert isinstance(DoclingDriver(http, **docling_args(url="http://docling:5001")), DocumentPort)
+    assert isinstance(DoclingDriver(http, **docling_args(url="http://docling:5001")), FilePort)
     assert DoclingDriver.spec.name == "docling-serve"
 
 
@@ -42,7 +42,7 @@ async def test_no_url_no_driver(http: HTTPPort) -> None:
 async def test_url_converted_as_a_task(docling_server: Any, http: HTTPPort) -> None:
     async with DoclingDriver(http, **docling_args(url=docling_server.url)) as adapter:
         conversion = await adapter.convert("https://example.org/paper")
-    assert conversion == DocumentConversion(
+    assert conversion == FileConversion(
         filename="paper.pdf", status="success", markdown="# Title", document={"tables": []}, seconds=1.5
     )
     assert docling_server.sent["sources"] == [{"kind": "http", "url": "https://example.org/paper"}]

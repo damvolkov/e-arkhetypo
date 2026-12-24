@@ -55,7 +55,7 @@ Databases, por modelo de datos:
 
 | Cat | Modelo | Servicios aquí |
 |---|---|---|
-| `rdb` | relacional | postgres (pgvector), paradedb (pg_search BM25 + pgvector) |
+| `rdb` | relacional | postgres (pgvector), paradedb (pg_search BM25 + pgvector), pgtextsearch (pgvector + pg_textsearch BM25) |
 | `cdb` | cache / KV | redis |
 | `vdb` | vector | qdrant |
 | `gdb` | grafo | spanner (emulador de Spanner Graph), falkordb |
@@ -102,6 +102,7 @@ Puerto = default en host (`:container`). GPU = necesita `nvidia` runtime.
 |---|---|---|---|---|
 | rdb/postgres | pgvector/pgvector:pg18 | 5432 | | PostgreSQL 18, el major de Cloud SQL; la tag flota sobre la última pgvector. Desde 18 el volumen monta `/var/lib/postgresql` (datos en `18/docker`); un volumen de otro major no arranca |
 | rdb/paradedb | paradedb/paradedb:0.26.2-pg17 | 5433 | | Postgres + pg_search (BM25 sobre Tantivy, stemmers es/en) + pgvector; motor por defecto de e-gnosis (medido: scripts/bench.py) |
+| rdb/pgtextsearch | build `pgtextsearch:house` (base `pgvector/pgvector` por digest) | 5434 | | PostgreSQL 18.7 + pgvector 0.8.7 + pg_textsearch 1.6.1 (BM25), `shared_preload_libraries=pg_textsearch`, como corre Cloud SQL; release zips fijados por sha256 (amd64 y arm64); findr-ground construye la misma imagen en CI. Nadie la publica aún |
 | gdb/spanner | gcr.io/cloud-spanner-emulator/emulator:latest | 9010 / 9020 | | emulador oficial de Cloud Spanner: SQL + Spanner Graph (property graphs, GQL); los SDK oficiales lo usan con `SPANNER_EMULATOR_HOST=spanner:9010`. **En memoria**: instancias, schema y datos mueren con el contenedor; algoritmos de grafo validan pero devuelven vacío. Distroless, sin healthcheck |
 | gdb/falkordb | falkordb/falkordb:latest | 6379 / 3000 | | grafo de propiedades (openCypher) como módulo de Redis, el de FalkorDB Cloud (6.0.4 a 2026-11-10); backend de Graphiti; browser en `:3000`. Auth `FALKORDB_PASSWORD`, AOF, datos en `falkordb-data`. Choca en el host con `cdb/redis` y `watch/grafana`: `FALKORDB_PORT`, `FALKORDB_BROWSER_PORT` |
 | cdb/redis | redis:latest | 6379 | | `redis.conf` |

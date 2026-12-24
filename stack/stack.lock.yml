@@ -15,7 +15,7 @@ categories:
 - tools
 - vdb
 - watch
-inputs_hash: "5b2de0f70633fb7abefdc4449af698b2776481c2d29fdf7d606cd1463d664007"
+inputs_hash: b85a4d0fce0861da78ddf60f9cdb2691b6c9dcb4451edda02d97ee3844a7f75b
 services:
 - name: hermes
   category: agent
@@ -358,6 +358,16 @@ services:
   dependents: []
   closure: []
   level: 0
+- name: pgtextsearch
+  category: rdb
+  compose: stack/rdb/pgtextsearch/compose.yml
+  files:
+  - stack/rdb/pgtextsearch/Dockerfile
+  port: 5434
+  depends: []
+  dependents: []
+  closure: []
+  level: 0
 - name: postgres
   category: rdb
   compose: stack/rdb/postgres/compose.yml
@@ -444,6 +454,23 @@ services:
   - stack/tools/jsoncrack/jsoncrack.service
   - stack/tools/jsoncrack/nginx.conf
   port: 45840
+  depends: []
+  dependents: []
+  closure: []
+  level: 0
+- name: nextdraw
+  category: tools
+  compose: stack/tools/nextdraw/compose.yml
+  files:
+  - stack/tools/nextdraw/.env.example
+  - stack/tools/nextdraw/Dockerfile
+  - stack/tools/nextdraw/README.md
+  - stack/tools/nextdraw/brand/favicon-192x192.png
+  - stack/tools/nextdraw/brand/favicon-512x512.png
+  - stack/tools/nextdraw/brand/favicon.ico
+  - stack/tools/nextdraw/brand/icon.svg
+  - stack/tools/nextdraw/nextdraw.service
+  port: 45860
   depends: []
   dependents: []
   closure: []

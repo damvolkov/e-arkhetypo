@@ -1,0 +1,46 @@
+# stack/rdb/pgtextsearch — PostgreSQL 18 + pgvector 0.8.7 + pg_textsearch 1.6.1 (BM25), shared_preload_libraries=pg_textsearch.
+# Built here from ./Dockerfile (base and release zips pinned by digest and sha256); nothing publishes it yet.
+#
+#   docker compose up -d --build --wait
+#   psql -h 127.0.0.1 -p 5434 -U postgres -c 'CREATE EXTENSION vector; CREATE EXTENSION pg_textsearch;'
+#
+# Exception to the stack's `:latest` rule: the image is a house build, its three versions are the contract.
+name: pgtextsearch
+
+services:
+  pgtextsearch:
+    build:
+      context: .
+    image: pgtextsearch:house
+    container_name: pgtextsearch
+    hostname: pgtextsearch
+    restart: unless-stopped
+    labels:
+      stack.category: "rdb"
+      stack.port: "5434"
+    ports:
+      # 5434 en host (5432 dentro): 5432 es postgres, 5433 paradedb
+      - "${PGTEXTSEARCH_PORT:-5434}:5432"
+    volumes:
+      # Postgres 18 mounts /var/lib/postgresql (data in 18/docker)
+      - pgtextsearch-data:/var/lib/postgresql
+    environment:
+      - POSTGRES_DB=${PG_DB:-postgres}
+      - POSTGRES_USER=${PG_USER:-postgres}
+      - POSTGRES_PASSWORD=${PG_PASSWORD:-postgres}
+      - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-postgres} -d ${PG_DB:-postgres} || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - stack
+
+volumes:
+  pgtextsearch-data:
+
+networks:
+  stack:
+    name: stack

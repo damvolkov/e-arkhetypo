@@ -637,7 +637,7 @@ requires-dist = [
     { name = "bcrypt", specifier = ">=5.0.0" },
     { name = "beartype", specifier = ">=0.22.9" },
     { name = "croniter", specifier = ">=7.0.0" },
-    { name = "cryptography", specifier = ">=50.0.2" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "e-serde", specifier = ">=0.6.1" },
     { name = "granian", extras = ["reload"], specifier = ">=2.7" },
     { name = "joserfc", specifier = ">=1.7.5" },

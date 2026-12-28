@@ -1,5 +1,5 @@
 schema: 1
-resolved: "2026-12-21"
+resolved: "2026-12-28"
 images:
 - ref: "agentmemory:latest"
   service: "agentmemory"
@@ -46,7 +46,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "server-cuda"
-  digest: "sha256:8ea427ae20c168110d9c6cbbcb0bc9f0d4578ca9223d402906aa1910103e69e5"
+  digest: "sha256:10d74142ccd8580406e68b1da47d449abec619627e80fb1cce10fc75734fdc3a"
   floating: true
   vanished: false
   build: false
@@ -86,7 +86,7 @@ images:
   category: "gdb"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06aad9b8030620e730d8977"
+  digest: "sha256:a3eb21e98edac51416f34ef149dd7fc449d74bfe0cbfba40d46018a79e9a925d"
   floating: true
   vanished: false
   build: false
@@ -136,7 +136,7 @@ images:
   category: "watch"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2"
+  digest: "sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7"
   floating: true
   vanished: false
   build: false
@@ -156,7 +156,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "cu13-server"
-  digest: "sha256:029a29fd7d2dea46eb89b2acea9c083bf6c71bcfaa2ba30e2e04841466f2730a"
+  digest: "sha256:a95bcc55d910848238afb857d529aba73ebe21139700a2d80f34a96753d777a8"
   floating: true
   vanished: false
   build: false
@@ -176,7 +176,7 @@ images:
   category: "speech"
   registry: "ghcr.io"
   tag: "latest"
-  digest: "sha256:f027cfc59d7ae3cb283365248b3177c68d36bc5701c1385783a285262316687b"
+  digest: "sha256:330bdf5ee326762363307bc471650cc71794f86110c008ca765d2bb03a8fe03f"
   floating: true
   vanished: false
   build: false
@@ -196,7 +196,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "server-cuda"
-  digest: "sha256:8ea427ae20c168110d9c6cbbcb0bc9f0d4578ca9223d402906aa1910103e69e5"
+  digest: "sha256:10d74142ccd8580406e68b1da47d449abec619627e80fb1cce10fc75734fdc3a"
   floating: true
   vanished: false
   build: false
@@ -206,7 +206,7 @@ images:
   category: "llm"
   registry: "ghcr.io"
   tag: "server-cuda"
-  digest: "sha256:8ea427ae20c168110d9c6cbbcb0bc9f0d4578ca9223d402906aa1910103e69e5"
+  digest: "sha256:10d74142ccd8580406e68b1da47d449abec619627e80fb1cce10fc75734fdc3a"
   floating: true
   vanished: false
   build: false
@@ -286,7 +286,7 @@ images:
   category: "watch"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:1da28a01ffc354d504210ba015c8feed2830691ba3b7d7142c55fd803e13aa21"
+  digest: "sha256:73fa68ce4f8351c7dd51a94c0bae78ddad7ee9a8808c26041e7c6a8a3f489bfc"
   floating: true
   vanished: false
   build: false
@@ -336,7 +336,7 @@ images:
   category: "vdb"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:82ffd84c4e2fff9634e7d2ef1e48c17f397585e0f96e6d90362b95c89d8e6439"
+  digest: "sha256:2cbc4543e574deb7df55e41eea0acfe577765ed5c3eebd850e9b6000466aeb23"
   floating: true
   vanished: false
   build: false
@@ -346,7 +346,7 @@ images:
   category: "cdb"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a"
+  digest: "sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71"
   floating: true
   vanished: false
   build: false
@@ -366,7 +366,7 @@ images:
   category: "rag"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:2b47da01dfc34514f5ccd2f1e20e0577393ab357647e1aeeef3154b8b34275e7"
+  digest: "sha256:65fbc80818551d6709ec3e231a4c33fa10fa51102be750fae1cffa0f5d29103b"
   floating: true
   vanished: false
   build: false
@@ -376,7 +376,7 @@ images:
   category: "media"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:526ac7e316fcb154144db42c94b0bbee61beda6a5b258beed99e6cfd709f3db0"
+  digest: "sha256:ef2433f46269281faba544e7d32a1ac48e0384781a0ae413ab12fd4b5504e423"
   floating: true
   vanished: false
   build: false
@@ -386,7 +386,7 @@ images:
   category: "gdb"
   registry: "gcr.io"
   tag: "latest"
-  digest: "sha256:b8d3977d9904f5d1b8ba921fc42bb968d75025befd1930d0d497966789f64a9f"
+  digest: "sha256:914500962181ddda88e9a9e4ab58dc2115abbe82920c82989a7e1def05f998a2"
   floating: true
   vanished: false
   build: false
@@ -416,7 +416,7 @@ images:
   category: "speech"
   registry: "ghcr.io"
   tag: "latest"
-  digest: "sha256:0e6e978f9f5beba106248fa202ed841d1bb5e3e203c64dfe5ca2607eac6b2c76"
+  digest: "sha256:0c52f6ac5c0e8cbfba4b1164ae23c6ab1a9f305ad7ab44d57e90affd3546711b"
   floating: true
   vanished: false
   build: false
@@ -426,7 +426,7 @@ images:
   category: "rag"
   registry: "docker.io"
   tag: "latest"
-  digest: "sha256:0c54225442367074a239a4188c955975552154844563a75d0cde011d1e59ea56"
+  digest: "sha256:af05b8fd020390ff0aac28c7288071e2b1cfb9a9a3551c395bcdc4a13460b6b8"
   floating: true
   vanished: false
   build: false
